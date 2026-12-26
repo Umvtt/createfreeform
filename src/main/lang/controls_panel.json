@@ -1,0 +1,13 @@
+{
+  "block.freeform.stop_panel": "Stop Panel",
+
+  "freeform.stop_panel.no_stops": "No stops",
+  "freeform.stop_panel.paused": "Paused",
+
+  "freeform.stop_panel.linked": "Linked to a route",
+  "freeform.stop_panel.not_linked": "Not linked to a route",
+  "freeform.stop_panel.how_to_link": "Place it within 16 blocks of a route, or click a stop with it first",
+  "freeform.stop_panel.how_to_pick": "Scroll on it to pick a stop",
+  "freeform.stop_panel.how_to_go": "Click to go there",
+  "freeform.stop_panel.how_to_pause": "Sneak and click to pause or go on"
+}
