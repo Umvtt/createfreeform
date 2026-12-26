@@ -29,7 +29,7 @@ public class RouteBrain {
 	public int wait;
 	/** The land ahead is not loaded, or the drive is gone. */
 	public boolean blocked;
-	/** Asked to become blocks at the next node. */
+	/** Asked to become blocks at the next node where it fits. */
 	public boolean placeRequested;
 	private int heading = 1;
 	private boolean stepRequested;
@@ -174,6 +174,20 @@ public class RouteBrain {
 			target = -1;
 			direction = 0;
 		}
+		endTripAtDeadEnd(route, node);
+	}
+
+	/** Ends a trip that points out of an open route, which happens when the route was changed on the way. */
+	public void endTripAtDeadEnd(Route route, int node) {
+		if (direction != 0 && !route.isLoop() && node == (direction > 0 ? route.size() - 1 : 0)) {
+			target = -1;
+			direction = 0;
+		}
+	}
+
+	/** The build went by. Whoever called it here has seen it. */
+	public void pass(int node) {
+		calls.remove((Integer) node);
 	}
 
 	/** True if the build only rests halfway its trip. */
@@ -190,8 +204,12 @@ public class RouteBrain {
 				moved.add(index);
 		}
 		calls = moved;
-		target = -1;
-		direction = 0;
+		if (target == -1)
+			return;
+		target = target < from.size() ? to.indexOf(from.entry(target).pos()) : -1;
+		// Its goal is gone, so the trip ends here.
+		if (target == -1)
+			direction = 0;
 	}
 
 	public String nameOf(RoutePlan plan, int node) {

@@ -55,6 +55,10 @@ public class RoutePlan {
 		return entries.get(node);
 	}
 
+	List<Entry> entriesFrom(int node) {
+		return entries.subList(node, entries.size());
+	}
+
 	public List<RouteStop> stops() {
 		return stops;
 	}

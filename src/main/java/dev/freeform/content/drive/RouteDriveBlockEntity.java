@@ -75,7 +75,11 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	private RoutePlan plan;
 	@Nullable
 	private Component problem;
-	private long planTime = Long.MIN_VALUE;
+	/** The last plan that worked. Calls are numbers of its nodes, and it fills in for land that is not loaded. */
+	@Nullable
+	private RoutePlan known;
+	private boolean stale = true;
+	private long planTime;
 
 	public RouteDriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -107,7 +111,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		boolean controlled = tickControllers();
 		RunMode mode = controlled ? RunMode.ON_CALL : modeBox.get();
 		if (build != null) {
-			build.updateFromDrive(getSpeed(), mode, placeBox.get());
+			build.updateFromDrive(getSpeed(), brain.powered, mode, placeBox.get());
 			return;
 		}
 		if (buildId != null)
@@ -232,12 +236,12 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 				player.displayClientMessage(Freeform.text("drive.far_away").withStyle(ChatFormatting.RED), true);
 				return;
 			}
-			build.requestPlacing();
-			player.displayClientMessage(Freeform.text("drive.placing"), true);
+			player.displayClientMessage(Freeform.text(build.togglePlacing() ? "drive.placing" : "drive.not_placing"), true);
 			return;
 		}
 		armed = true;
 		cooldown = 0;
+		brain.halted = false;
 		if (getSpeed() == 0) {
 			player.displayClientMessage(Freeform.text("drive.no_rotation"), true);
 			return;
@@ -291,6 +295,9 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		build = null;
 		buildId = null;
 		placedId = entity.getUUID();
+		if (plan != null)
+			known = plan;
+		stale = true;
 		if (plan != null && node != -1)
 			restNode = plan.entry(node).pos();
 		armed = keepRunning && node != -1;
@@ -330,9 +337,9 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 
 	public void redstoneChanged() {
 		boolean powered = level.hasNeighborSignal(worldPosition);
-		RouteBrain active = activeBrain();
-		if (powered == active.powered)
+		if (powered == brain.powered)
 			return;
+		RouteBrain active = activeBrain();
 		active.powered = powered;
 		brain.powered = powered;
 		armed = true;
@@ -364,11 +371,17 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (level == null)
 			return plan;
 		long now = level.getGameTime();
-		if (fresh || plan == null || now - planTime > 20 || now < planTime) {
+		if (fresh || stale || plan == null || now - planTime > 20 || now < planTime) {
 			planTime = now;
-			RouteReader.Result result = RouteReader.read(level, worldPosition);
+			stale = false;
+			RouteReader.Result result = RouteReader.read(level, worldPosition, known);
 			plan = result.plan();
 			problem = result.problem();
+			if (plan != null && !plan.equals(known)) {
+				if (known != null && buildId == null)
+					brain.remap(known, plan);
+				known = plan;
+			}
 		}
 		return plan;
 	}
@@ -398,8 +411,14 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	public RoutePhase phase() {
 		if (build != null)
 			return build.phase();
-		if (activePlan() == null)
+		if (buildId != null)
+			return RoutePhase.AWAY;
+		RoutePlan plan = plan(false);
+		if (plan == null)
 			return RoutePhase.NO_ROUTE;
+		int node = Math.max(0, plan.indexOf(restNode));
+		if (!hasCarriage(plan, node))
+			return level.isLoaded(plan.entry(node).carriagePos()) ? RoutePhase.NO_ROUTE : RoutePhase.AWAY;
 		if (brain.halted || getSpeed() == 0)
 			return RoutePhase.HALTED;
 		return RoutePhase.PLACED;
@@ -486,7 +505,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 
 	@Override
 	public void linksChanged() {
-		planTime = Long.MIN_VALUE;
+		stale = true;
 		notifyUpdate();
 	}
 
@@ -514,6 +533,21 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 			announced = true;
 			brain.powered = level.hasNeighborSignal(worldPosition);
 		}
+		if (!level.isClientSide && buildId == null)
+			lookForCarriage();
+	}
+
+	/** Someone may have put the carriage on another node by hand. */
+	private void lookForCarriage() {
+		RoutePlan plan = plan(false);
+		if (plan == null)
+			return;
+		int node = findCarriage(plan);
+		if (node == -1 || plan.entry(node).pos().equals(restNode)
+			|| !level.isLoaded(plan.entry(Math.max(0, plan.indexOf(restNode))).carriagePos()))
+			return;
+		restNode = plan.entry(node).pos();
+		setChanged();
 	}
 
 	@Override
@@ -527,6 +561,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		restNode = worldPosition;
 		buildId = null;
 		placedId = null;
+		known = null;
+		stale = true;
 		notifyUpdate();
 	}
 
@@ -542,6 +578,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (placedId != null)
 			tag.putUUID("Placed", placedId);
 		tag.putByte("LastWay", (byte) lastWay);
+		if (known != null)
+			tag.put("Plan", known.write());
 		AssemblyException.write(tag, registries, lastException);
 	}
 
@@ -562,7 +600,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		placedId = tag.hasUUID("Placed") ? tag.getUUID("Placed") : null;
 		lastWay = Integer.signum(tag.getByte("LastWay"));
 		lastException = AssemblyException.read(tag, registries);
-		planTime = Long.MIN_VALUE;
+		known = RoutePlan.read(tag.getCompound("Plan"));
+		stale = true;
 		if (clientPacket && hasLevel() && links.refreshRail(this))
 			invalidateRenderBoundingBox();
 	}

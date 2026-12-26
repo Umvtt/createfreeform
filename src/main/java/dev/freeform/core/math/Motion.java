@@ -174,7 +174,8 @@ public class Motion {
 			int next = neighbour(segment, -1);
 			if (next == -1)
 				return false;
-			base = route.lapTurn().inverse().mul(base);
+			if (segment == 0)
+				base = route.lapTurn().inverse().mul(base);
 			segment = next;
 			offset = route.segments().get(segment).length();
 		}

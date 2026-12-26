@@ -113,18 +113,17 @@ public interface LinkedNode extends RouteNode {
 			return Freeform.text("waypoint.same");
 		if (!from.nodePos().closerThan(to.nodePos(), maxDistance() + 0.5))
 			return Freeform.text("waypoint.too_far", maxDistance());
-		// Only the drive may close a circle, or the route would have no start.
-		if (!(to instanceof RouteStart)) {
-			LinkedNode walk = from;
-			for (int i = 0; i < 1024 && walk != null; i++) {
-				if (walk.nodePos().equals(to.nodePos()))
-					return Freeform.text("waypoint.circle");
-				walk = at(from.nodeLevel(), walk.previousNode());
-				if (walk instanceof RouteStart)
-					break;
-			}
+		// Only its own drive may close a circle. Otherwise the route would have no start, or two.
+		boolean closes = to instanceof RouteStart;
+		LinkedNode walk = from;
+		for (int i = 0; i < 1024 && walk != null; i++) {
+			if (walk.nodePos().equals(to.nodePos()))
+				return closes ? null : Freeform.text("waypoint.circle");
+			if (walk instanceof RouteStart)
+				break;
+			walk = at(from.nodeLevel(), walk.previousNode());
 		}
-		return null;
+		return closes ? Freeform.text("waypoint.other_drive") : null;
 	}
 
 	/** Links two nodes by position, for code that has no item in hand. Null if it worked, otherwise what is wrong. */

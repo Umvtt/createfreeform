@@ -11,6 +11,8 @@ public enum RoutePhase {
 	RESTING,
 	/** Halted through {@link RouteHandle#setHalted}, or the drive has no rotation. */
 	HALTED,
-	/** No carriage on the drive, or fewer than two nodes. */
+	/** It moves or rests in a part of the world that is not loaded. Nobody can tell where. */
+	AWAY,
+	/** No carriage on the route, or fewer than two nodes. */
 	NO_ROUTE
 }

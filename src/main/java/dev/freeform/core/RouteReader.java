@@ -23,15 +23,26 @@ public class RouteReader {
 		}
 	}
 
-	public static Result read(Level level, BlockPos drivePos) {
+	/** @param known the route as it was read before. It fills in for a part that is not loaded now. */
+	public static Result read(Level level, BlockPos drivePos, @Nullable RoutePlan known) {
 		List<RoutePlan.Entry> entries = new ArrayList<>();
 		Set<BlockPos> seen = new HashSet<>();
 		BlockPos pos = drivePos;
 		boolean loop = false;
 		int maxPoints = FreeformConfig.MAX_POINTS.get();
 		while (pos != null) {
-			if (!level.isLoaded(pos))
-				return Result.problem("not_loaded", pos.getX(), pos.getY(), pos.getZ());
+			if (!level.isLoaded(pos)) {
+				int rest = known == null ? -1 : known.indexOf(pos);
+				if (rest == -1 || entries.isEmpty())
+					return Result.problem("not_loaded", pos.getX(), pos.getY(), pos.getZ());
+				for (RoutePlan.Entry entry : known.entriesFrom(rest)) {
+					if (!seen.add(entry.pos()))
+						return Result.problem("not_loaded", pos.getX(), pos.getY(), pos.getZ());
+					entries.add(entry);
+				}
+				loop = known.isLoop();
+				break;
+			}
 			if (!(level.getBlockEntity(pos) instanceof RouteNode node))
 				break;
 			if (!seen.add(pos)) {

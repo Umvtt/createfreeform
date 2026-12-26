@@ -110,6 +110,21 @@ class MotionTest {
 	}
 
 	@Test
+	void haltingOnTheWayBackKeepsTheTurn() {
+		Route route = new Route(List.of(NodeSpec.plain(0, 0, 0), NodeSpec.plain(8, 0, 0),
+			node(16, 0, 0, List.of(new Turn(1, 90)), List.of(), 0)), false);
+		Motion motion = new Motion(route, 0);
+		run(motion, order(1, 2), new Log(), 0.25, 9);
+		assertTrue(motion.pose().turn().near(Quat.about(1, 90)));
+		run(motion, order(-1, 1), new Log(), 0.25, 9);
+		same(new V3(8, 0, 0), motion.pose().pos());
+		assertTrue(motion.pose().turn().near(Quat.IDENTITY));
+		run(motion, order(-1, 0), new Log(), 0.25, 9);
+		same(V3.ZERO, motion.pose().pos());
+		assertTrue(motion.pose().turn().near(Quat.IDENTITY));
+	}
+
+	@Test
 	void loopKeepsWhatEachLapTurns() {
 		List<NodeSpec> square = List.of(node(0, 0, 0, List.of(new Turn(1, 90)), List.of(), 0), NodeSpec.plain(8, 0, 0),
 			NodeSpec.plain(8, 0, 8), NodeSpec.plain(0, 0, 8));

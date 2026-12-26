@@ -33,6 +33,8 @@ import dev.freeform.content.controls.sequencer.StepType;
 import dev.freeform.content.module.RouteModuleBlock;
 import dev.freeform.content.module.SignalMode;
 import dev.freeform.content.module.StopModuleBlockEntity;
+import dev.freeform.content.drive.RouteDriveBlockEntity;
+import dev.freeform.content.waypoint.LinkedNode;
 import dev.freeform.registry.FreeformBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,6 +43,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -60,7 +63,7 @@ final class FeatureTests {
 
 	private static void setTurn(FreeformTestHelper helper, BlockPos module, int row, int degrees) {
 		helper.create.getBehavior(module, ScrollValueBehaviour.TYPE)
-			.setValueSettings(helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE),
+			.setValueSettings(helper.makeMockPlayer(GameType.CREATIVE),
 				new ValueSettings(row, degrees), false);
 	}
 
@@ -314,5 +317,80 @@ final class FeatureTests {
 			.thenExecute(() -> route(helper).setHalted(false))
 			.thenWaitUntil(() -> assertPlacedAt(helper, END))
 			.thenSucceed();
+	}
+
+	/** A build with a turn behind it halts on the way back, at a node before that turn. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1600)
+	static void haltsOnTheWayBackWithoutAJump(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.ON_CALL, 128);
+		setTurn(helper, module(helper, FreeformControls.TURN_MODULE, END, Direction.DOWN), 0, 90);
+		module(helper, FreeformControls.WAIT_MODULE, CORNER, Direction.EAST);
+		helper.startSequence()
+			.thenIdle(30)
+			.thenExecute(() -> route(helper).call(2))
+			.thenWaitUntil(() -> assertTurnedAt(helper, END, new BlockPos(1, 2, -1), new BlockPos(-1, 1, 1)))
+			.thenExecute(() -> route(helper).call(0))
+			.thenIdle(20)
+			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
+			.thenSucceed();
+	}
+
+	/** The first waypoint goes while the build is at the far end. The rest of the route joins up and still works. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1600)
+	static void routeGetsShorterWhileItIsAway(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.ON_CALL, 128);
+		helper.startSequence()
+			.thenIdle(30)
+			.thenExecute(() -> route(helper).call(2))
+			.thenWaitUntil(() -> assertPlacedAt(helper, END))
+			.thenExecute(() -> helper.destroyBlock(CORNER))
+			.thenIdle(2)
+			.thenExecute(() -> {
+				helper.assertValueEqual(route(helper).nodeCount(), 2, "points");
+				helper.assertValueEqual(route(helper).currentNode(), 1, "node");
+				helper.assertTrue(route(helper).call(0), "The call was not taken");
+			})
+			.thenIdle(20)
+			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
+			.thenSucceed();
+	}
+
+	/** Asked to become blocks where there is no room: it stays whole, and still takes calls. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1600)
+	static void askedToPlaceWhereItDoesNotFit(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.ON_CALL, 128);
+		BlockPos obstacle = END.above()
+			.offset(-1, 1, -1);
+		helper.setBlock(obstacle, Blocks.LIGHT);
+		helper.startSequence()
+			.thenIdle(30)
+			.thenExecute(() -> route(helper).call(2))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
+			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
+				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenIdle(60)
+			.thenExecute(() -> {
+				helper.assertBlockPresent(Blocks.LIGHT, obstacle);
+				helper.assertValueEqual(FreeformTestHelper.itemCount(build(helper)), 40, "items");
+				route(helper).call(0);
+			})
+			.thenIdle(20)
+			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
+			.thenSucceed();
+	}
+
+	/** A route may only be closed at its own drive, or it would take another route's build. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 200)
+	static void doesNotLinkToAnotherDrive(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.ON_CALL, 128);
+		BlockPos other = new BlockPos(20, 20, 20);
+		helper.setBlock(other, FreeformBlocks.ROUTE_DRIVE.getDefaultState());
+		helper.assertTrue(
+			LinkedNode.link(helper.getLevel(), helper.absolutePos(END), helper.absolutePos(other)) != null,
+			"It was linked to another drive");
+		helper.assertTrue(
+			LinkedNode.link(helper.getLevel(), helper.absolutePos(END), helper.absolutePos(DRIVE)) == null,
+			"It can't be closed at its own drive");
+		helper.succeed();
 	}
 }

@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -74,6 +75,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private boolean held;
 	private boolean syncSoon;
 	private boolean announced;
+	private boolean triedToPlace;
 
 	private Quat turn = Quat.IDENTITY;
 	private Quat previousTurn = Quat.IDENTITY;
@@ -168,14 +170,13 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	/** Runs while the build rests at a node. True if it sets off now. */
 	private boolean leaveNode() {
 		int node = motion.node();
-		if (brain.placeRequested) {
-			brain.placeRequested = false;
-			syncSoon = true;
-			if (canPlace()) {
+		if (brain.placeRequested && (!triedToPlace || tickCount % IDLE_TICKS == 0)) {
+			triedToPlace = true;
+			if (drive() != null && canPlace()) {
+				brain.placeRequested = false;
 				place(false);
 				return false;
 			}
-			brain.halted = true;
 		}
 		if (brain.wait > 0) {
 			brain.wait--;
@@ -199,6 +200,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		}
 		refreshPlan();
 		node = motion.node();
+		brain.endTripAtDeadEnd(plan.route(), node);
 		if (!brain.isOnTrip() && !brain.depart(plan, node)) {
 			rest();
 			return false;
@@ -211,7 +213,8 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 
 	private void rest() {
 		idle++;
-		if (idle < IDLE_TICKS || placeMode == PlaceMode.NEVER)
+		// Without the drive nobody would know where the blocks are.
+		if (idle < IDLE_TICKS || placeMode == PlaceMode.NEVER || drive() == null)
 			return;
 		if (placeMode == PlaceMode.AT_THE_DRIVE && motion.node() != 0)
 			return;
@@ -233,8 +236,11 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		StructureTransform transform = makeStructureTransform();
 		for (BlockPos local : contraption.getBlocks().keySet()) {
 			BlockPos target = transform.apply(local);
-			if (level().isOutsideBuildHeight(target) || !level().isLoaded(target)
-				|| !level().getBlockState(target).canBeReplaced())
+			if (level().isOutsideBuildHeight(target) || !level().isLoaded(target))
+				return false;
+			BlockState there = level().getBlockState(target);
+			// Create doesn't replace what can't be broken, such as light blocks.
+			if (!there.canBeReplaced() || there.getDestroySpeed(level(), target) == -1)
 				return false;
 		}
 		return true;
@@ -327,6 +333,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private final Motion.Listener EVENTS = new Motion.Listener() {
 		@Override
 		public void passed(int node) {
+			brain.pass(node);
 			visit(node, false, NodeModule::onArrive);
 			visit(node, false, NodeModule::onDepart);
 		}
@@ -335,6 +342,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		public void arrived(int node) {
 			brain.arrive(plan.route(), node);
 			idle = 0;
+			triedToPlace = false;
 			syncSoon = true;
 			visit(node, true, NodeModule::onArrive);
 		}
@@ -375,8 +383,12 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 			: null;
 	}
 
-	public void updateFromDrive(float speed, RunMode mode, PlaceMode placeMode) {
+	public void updateFromDrive(float speed, boolean powered, RunMode mode, PlaceMode placeMode) {
 		this.placeMode = placeMode;
+		if (brain.powered != powered) {
+			brain.powered = powered;
+			syncSoon = true;
+		}
 		if (rpm != speed) {
 			rpm = speed;
 			syncSoon = true;
@@ -403,9 +415,12 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		return brain.direction > 0 ? plan.route().segments().get(motion.segment()).node() : node;
 	}
 
-	public void requestPlacing() {
-		brain.placeRequested = true;
+	/** Asks it to become blocks, or takes that back. Returns what it will do now. */
+	public boolean togglePlacing() {
+		brain.placeRequested = !brain.placeRequested;
+		triedToPlace = false;
 		syncSoon = true;
+		return brain.placeRequested;
 	}
 
 	/** The drive turns the other way now. */

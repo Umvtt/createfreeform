@@ -89,7 +89,7 @@ public class RouteLinks {
 	public static boolean restsAt(RouteHandle route, int node) {
 		return route.currentNode() == node && switch (route.phase()) {
 		case PLACED, RESTING, WAITING -> true;
-		case MOVING, TURNING, HALTED, NO_ROUTE -> false;
+		case MOVING, TURNING, HALTED, AWAY, NO_ROUTE -> false;
 		};
 	}
 
