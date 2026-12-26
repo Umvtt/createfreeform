@@ -1,0 +1,15 @@
+{
+  "values": [
+    "freeform:route_drive",
+    "freeform:waypoint",
+    "freeform:turn_module",
+    "freeform:wait_module",
+    "freeform:speed_module",
+    "freeform:curve_module",
+    "freeform:stop_module",
+    "freeform:signal_module",
+    "freeform:call_button",
+    "freeform:stop_panel",
+    "freeform:route_sequencer"
+  ]
+}
