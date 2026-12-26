@@ -445,4 +445,124 @@ final class FeatureTests {
 			.thenExecute(() -> helper.assertValueEqual(route(helper).pendingCalls(), List.of(), "calls after it went by"))
 			.thenSucceed();
 	}
+
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1200)
+	static void workaroundDriveBack(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.CONTINUOUS, 64);
+		
+		helper.startSequence()
+			.thenWaitUntil(() -> build(helper))
+			.thenIdle(90)
+			.thenExecute(() -> {
+				
+				helper.destroyBlock(CORNER);
+				helper.destroyBlock(END);
+				helper.destroyBlock(DRIVE);
+			})
+			.thenIdle(100)
+			.thenExecute(() -> {
+				build(helper);
+				helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState().setValue(dev.freeform.content.drive.RouteDriveBlock.FACING, Direction.UP));
+			})
+			.thenIdle(10)
+			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
+				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenIdle(600)
+			.thenExecute(() -> {
+				var left = helper.contraptionsNear(new BlockPos(20, 15, 16), 30);
+				helper.assertTrue(left.isEmpty(), "still a moving build: " + left.stream().map(b -> helper.relativeVec(b.position()) + " "
+					+ ((FreeformContraptionEntity) b).phase() + " " + ((FreeformContraptionEntity) b).currentNode()).toList());
+			})
+			.thenSucceed();
+	}
+
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1200)
+	static void workaroundDriveKept(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.CONTINUOUS, 64);
+		
+		helper.startSequence()
+			.thenWaitUntil(() -> build(helper))
+			.thenIdle(90)
+			.thenExecute(() -> {
+				
+				helper.destroyBlock(CORNER);
+				helper.destroyBlock(END);
+				
+			})
+			.thenIdle(100)
+			.thenExecute(() -> {
+				build(helper);
+				
+			})
+			.thenIdle(10)
+			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
+				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenIdle(600)
+			.thenExecute(() -> {
+				var left = helper.contraptionsNear(new BlockPos(20, 15, 16), 30);
+				helper.assertTrue(left.isEmpty(), "still a moving build: " + left.stream().map(b -> helper.relativeVec(b.position()) + " "
+					+ ((FreeformContraptionEntity) b).phase() + " " + ((FreeformContraptionEntity) b).currentNode()).toList());
+			})
+			.thenSucceed();
+	}
+
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1200)
+	static void workaroundTurned90(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.CONTINUOUS, 64);
+		setTurn(helper, module(helper, FreeformControls.TURN_MODULE, CORNER, Direction.DOWN), 0, 90);
+		helper.startSequence()
+			.thenWaitUntil(() -> build(helper))
+			.thenIdle(90)
+			.thenExecute(() -> {
+				helper.destroyBlock(CORNER.below());
+				helper.destroyBlock(CORNER);
+				helper.destroyBlock(END);
+				helper.destroyBlock(DRIVE);
+			})
+			.thenIdle(100)
+			.thenExecute(() -> {
+				build(helper);
+				helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState().setValue(dev.freeform.content.drive.RouteDriveBlock.FACING, Direction.UP));
+			})
+			.thenIdle(10)
+			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
+				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenIdle(600)
+			.thenExecute(() -> {
+				var left = helper.contraptionsNear(new BlockPos(20, 15, 16), 30);
+				helper.assertTrue(left.isEmpty(), "still a moving build: " + left.stream().map(b -> helper.relativeVec(b.position()) + " "
+					+ ((FreeformContraptionEntity) b).phase() + " " + ((FreeformContraptionEntity) b).currentNode()).toList());
+			})
+			.thenSucceed();
+	}
+
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1200)
+	static void workaroundTilted45(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.CONTINUOUS, 64);
+		setTurn(helper, module(helper, FreeformControls.TURN_MODULE, CORNER, Direction.DOWN), 0, 45);
+		helper.startSequence()
+			.thenWaitUntil(() -> build(helper))
+			.thenIdle(90)
+			.thenExecute(() -> {
+				helper.destroyBlock(CORNER.below());
+				helper.destroyBlock(CORNER);
+				helper.destroyBlock(END);
+				helper.destroyBlock(DRIVE);
+			})
+			.thenIdle(100)
+			.thenExecute(() -> {
+				build(helper);
+				helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState().setValue(dev.freeform.content.drive.RouteDriveBlock.FACING, Direction.UP));
+			})
+			.thenIdle(10)
+			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
+				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenIdle(600)
+			.thenExecute(() -> {
+				var left = helper.contraptionsNear(new BlockPos(20, 15, 16), 30);
+				helper.assertTrue(left.isEmpty(), "still a moving build: " + left.stream().map(b -> helper.relativeVec(b.position()) + " "
+					+ ((FreeformContraptionEntity) b).phase() + " " + ((FreeformContraptionEntity) b).currentNode()).toList());
+			})
+			.thenSucceed();
+	}
 }
