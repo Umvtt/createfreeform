@@ -1,0 +1,52 @@
+name: Release
+
+# Started by hand only. Puts the mod file of a finished Build run on the Releases page, without building it again.
+# The notes are docs/releases/TAG.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag, for example v0.1.0'
+        required: true
+      run_id:
+        description: 'Number of the Build run that passed'
+        required: true
+      sha256:
+        description: 'SHA-256 of the mod file, from the step "What is in the mod file"'
+        required: true
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to make the release
+      actions: read # to fetch the file of the other run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+      SHA256: ${{ inputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Release
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$RUN_ID" =~ ^[0-9]+$ && "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          read -r name conclusion commit < <(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '"\(.name) \(.conclusion) \(.head_sha)"')
+          [[ "$name" == Build && "$conclusion" == success ]]
+          gh run download "$RUN_ID" --name create-freeform --dir file
+          jar=$(find file -name '*.jar')
+          echo "$SHA256  $jar" | sha256sum --check
+          gh release create "$TAG" "$jar" --target "$commit" --title "Create: Freeform ${TAG#v}" --notes-file "docs/releases/$TAG.md"
+
+      - name: Is the download the same file
+        run: |
+          gh release download "$TAG" --pattern '*.jar' --dir check
+          echo "$SHA256  $(find check -name '*.jar')" | sha256sum --check

@@ -4,6 +4,8 @@ An addon for the Minecraft mod [Create](https://github.com/Creators-of-Create/Cr
 
 Minecraft 1.21.1, NeoForge, Create 6.0.10. Early version: tested by automatic checks, not played by people yet. Try it in a copy of your world.
 
+Download: the `.jar` on the [Releases page](https://github.com/Umvtt/createfreeform/releases). It goes in the `mods` folder next to Create, on the server and for every player.
+
 ## Your first route
 1. Place a **Route Drive** and give it rotation from behind. Faster rotation means a faster build.
 2. Hold **Waypoints**, right click the drive, then place waypoints one after another, up to 64 blocks apart in any direction. Click the drive again to close a loop.
