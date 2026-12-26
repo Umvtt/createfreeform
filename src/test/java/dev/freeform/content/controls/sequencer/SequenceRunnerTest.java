@@ -337,7 +337,7 @@ class SequenceRunnerTest {
 	@Test
 	void standingAtTheStopDoesNotFlickerThroughTheSteps() {
 		route.nodes.put(0, route.current);
-		runner.setProgram(List.of(step(StepType.GO_TO), step(StepType.REPEAT, 0)), StartMode.ALWAYS);
+		runner.setProgram(List.of(step(StepType.GO_TO), step(StepType.REPEAT, 0), step(StepType.END)), StartMode.ALWAYS);
 		tick();
 		int shown = runner.currentStep();
 		for (int i = 0; i < 10; i++) {
