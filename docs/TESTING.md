@@ -6,6 +6,7 @@ Every push is compiled and tested on GitHub (`.github/workflows/build.yml`). The
 |---|---|---|
 | Unit tests: route maths, no game | `src/test/java` | `./gradlew build` |
 | Game tests: a real server without a screen | `src/main/java/dev/freeform/gametest` | `./gradlew runGameTestServer` |
+| A real restart: the server stops while a build moves, starts again and has to finish the trip | `RestartTests` | in every push |
 | The same game tests with Sable, Aeronautics, Physics Gantry, CC: Tweaked and CC: Sable | `.github/workflows/compat.yml` | by hand, and on Mondays |
 
 ## Writing a game test

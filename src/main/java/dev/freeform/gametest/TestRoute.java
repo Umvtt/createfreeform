@@ -116,6 +116,12 @@ final class TestRoute {
 		return this;
 	}
 
+	/** For a route that was built earlier: what has to be there. */
+	void expectWholeBuild() {
+		before = new TreeMap<>(Map.of("carriage", 1, "andesite_casing", 1, "brass_casing", 1, "oak_stairs", 1, "barrel", 1,
+			"iron_ingot", INGOTS, "diamond", DIAMONDS));
+	}
+
 	void setSpeed(int rpm) {
 		helper.setMotorSpeed(drivePos().below(), rpm);
 	}

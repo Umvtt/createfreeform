@@ -13,7 +13,6 @@ concurrency:
 
 env:
   RUN_DIR: run/gametest # gameDirectory of the gameTestServer run in build.gradle
-  RESTART_TEST: 'false' # set to 'true' once RestartTests.java really builds and checks a machine
 
 defaults:
   run:
@@ -74,7 +73,7 @@ jobs:
 
       # The same world folder in two separate runs of the server: the first saves in the middle of a trip.
       - name: Restart test, before
-        if: ${{ env.RESTART_TEST == 'true' }}
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         env:
           FREEFORM_RESTART_PHASE: '1'
@@ -84,7 +83,7 @@ jobs:
           python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/restart-1.log --title "Before the restart"
 
       - name: Restart test, after
-        if: ${{ env.RESTART_TEST == 'true' }}
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         env:
           FREEFORM_RESTART_PHASE: '2'
