@@ -2,7 +2,7 @@
 
 An addon for the Minecraft mod [Create](https://github.com/Creators-of-Create/Create). A build glued to a carriage follows a route you lay with waypoints: straight, diagonal, up, down, around corners and in loops, and it can turn, tilt and roll on the way.
 
-Minecraft 1.21.1, NeoForge, Create 6.0.10. Early version: tested by automatic checks on a server, hardly played yet. Try it in a copy of your world.
+Minecraft 1.21.1, NeoForge, Create 6.0.10. Early version: tested by automatic checks, not played by people yet. Try it in a copy of your world.
 
 ## Your first route
 1. Place a **Route Drive** and give it rotation from behind. Faster rotation means a faster build.
