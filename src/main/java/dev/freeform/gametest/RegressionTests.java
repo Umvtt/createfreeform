@@ -1,7 +1,9 @@
 package dev.freeform.gametest;
 
+import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RunMode;
 import dev.freeform.api.TurnMode;
+import dev.freeform.content.contraption.FreeformContraptionEntity;
 import dev.freeform.content.controls.FreeformControls;
 import dev.freeform.content.drive.PlaceMode;
 import dev.freeform.content.drive.RouteDriveBlock;
@@ -13,6 +15,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity.RemovalReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -155,6 +160,56 @@ final class RegressionTests {
 				.call(1))
 			.thenIdle(140)
 			.thenExecute(route::assertNothingLost)
+			.thenSucceed();
+	}
+
+	/** A lever switched while the build was out of sight never reached it. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
+	static void hearsAboutTheLeverLater(FreeformTestHelper helper) {
+		TestRoute route = new TestRoute(helper, 64, A, C).build(RunMode.CONTINUOUS, PlaceMode.NEVER);
+		TestModule end = TestModule.under(route, 1, settings -> {});
+		BlockPos power = A.west();
+		CompoundTag saved = new CompoundTag();
+		int[] before = new int[1];
+		route.start();
+		helper.startSequence()
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet: " + route.describe()))
+			.thenExecute(() -> helper.setBlock(power, Blocks.REDSTONE_BLOCK))
+			.thenIdle(150)
+			.thenExecute(() -> {
+				before[0] = end.arrived;
+				FreeformContraptionEntity build = route.movingBuild();
+				build.save(saved);
+				build.setRemoved(RemovalReason.UNLOADED_TO_CHUNK);
+			})
+			.thenIdle(5)
+			.thenExecute(() -> {
+				helper.assertValueEqual(route.handle()
+					.phase(), RoutePhase.AWAY, "what the drive says while it is gone");
+				helper.setBlock(power, Blocks.AIR);
+			})
+			.thenIdle(5)
+			.thenExecute(() -> helper.getLevel()
+				.addFreshEntity(EntityType.loadEntityRecursive(saved, helper.getLevel(), build -> build)))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived > before[0], "still paused: " + route.describe()))
+			.thenSucceed();
+	}
+
+	/** Signals stayed on after the build was mined. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 400)
+	static void knowsThatItsBuildWasMined(FreeformTestHelper helper) {
+		TestRoute route = new TestRoute(helper, 64, A, B).build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)
+			.start();
+		helper.startSequence()
+			.thenIdle(20)
+			.thenExecute(() -> {
+				helper.assertValueEqual(route.handle()
+					.phase(), RoutePhase.PLACED, "phase before");
+				helper.destroyBlock(route.pivot(0));
+			})
+			.thenIdle(30)
+			.thenExecute(() -> helper.assertValueEqual(route.handle()
+				.phase(), RoutePhase.NO_ROUTE, "phase without a carriage"))
 			.thenSucceed();
 	}
 }

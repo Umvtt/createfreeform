@@ -270,6 +270,45 @@ final class SafetyTests {
 			.thenSucceed();
 	}
 
+	/** The drive's own land unloads. The build must not become blocks that its drive knows nothing about. */
+	@GameTest(template = "empty_16x16x16", timeoutTicks = 4000)
+	static void waitsForItsDriveBeforeItBecomesBlocks(FreeformTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos start = new BlockPos(3208, 100, 3208);
+		BlockPos end = start.east(80);
+		TestRoute route = new TestRoute(helper, 64, helper.fromAbsolute(start), helper.fromAbsolute(end));
+		route.area = new AABB(Vec3.atLowerCornerOf(start), Vec3.atLowerCornerOf(end)).inflate(4);
+		helper.keepLoaded(level, start.offset(-32, 0, -32), end.offset(32, 0, 32));
+		helper.startSequence()
+			.thenWaitUntil(() -> helper.assertTicking(level, start))
+			.thenWaitUntil(() -> helper.assertTicking(level, end.east(16)))
+			.thenExecute(() -> {
+				route.build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)
+					.start();
+				route.handle()
+					.call(1);
+			})
+			.thenWaitUntil(() -> helper.assertTrue(route.movingBuild()
+				.getX() > start.getX() + 50, "not on its way"))
+			.thenExecute(() -> setForced(level, start.west(32), start.east(20), false))
+			.thenWaitUntil(() -> helper.assertFalse(level.isLoaded(start), "the drive is still loaded"))
+			.thenWaitUntil(() -> helper.assertValueEqual(route.movingBuild()
+				.currentNode(), 1, "node"))
+			.thenIdle(100)
+			.thenExecute(() -> {
+				helper.assertFalse(level.isLoaded(start), "the drive was loaded again");
+				route.movingBuild();
+				setForced(level, start.west(32), start.east(20), true);
+			})
+			.thenWaitUntil(() -> helper.assertTicking(level, start))
+			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenExecute(() -> helper.assertTrue(route.handle()
+				.call(0), "the call home is refused: " + route.describe()))
+			.thenWaitUntil(() -> route.assertPlaced(0))
+			.thenExecute(() -> setForced(level, start.west(32), end.east(32), false))
+			.thenSucceed();
+	}
+
 	private static void setForced(ServerLevel level, BlockPos from, BlockPos to, boolean forced) {
 		for (int x = from.getX() >> 4; x <= to.getX() >> 4; x++)
 			for (int z = Math.min(from.getZ() - 32, to.getZ()) >> 4; z <= to.getZ() + 32 >> 4; z++)
