@@ -1,0 +1,215 @@
+package dev.freeform.gametest;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+
+import dev.freeform.api.RunMode;
+import dev.freeform.api.TurnMode;
+import dev.freeform.content.contraption.FreeformContraptionEntity;
+import dev.freeform.content.drive.PlaceMode;
+import dev.freeform.content.drive.RouteDriveBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+/** Things going wrong during a trip. Whatever happens, no block and no item may disappear or double. */
+final class SafetyTests {
+	private static final BlockPos FROM = new BlockPos(3, 4, 7);
+	private static final BlockPos TO = new BlockPos(12, 7, 9);
+
+	private SafetyTests() {}
+
+	private static TestRoute route(FreeformTestHelper helper) {
+		return new TestRoute(helper, 64, FROM, TO).build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)
+			.start();
+	}
+
+	private static void halfway(TestRoute route) {
+		route.helper.assertTrue(route.where(route.movingBuild()).x > 7, "not halfway yet");
+	}
+
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 600)
+	static void driveBrokenOnTheWay(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		TestModule.under(route, 1, settings -> settings.turn(Axis.Y, 70, TurnMode.ON_THE_WAY));
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
+			.thenExecute(() -> helper.destroyBlock(route.drivePos()))
+			.thenIdle(20)
+			.thenExecute(route::assertNothingLost)
+			.thenSucceed();
+	}
+
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 900)
+	static void targetBrokenOnTheWay(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
+			.thenExecute(() -> helper.destroyBlock(route.nodes.get(1)))
+			.thenIdle(200)
+			.thenExecute(route::assertNothingLost)
+			// Breaking the drive as well must give everything back.
+			.thenExecute(() -> helper.destroyBlock(route.drivePos()))
+			.thenIdle(20)
+			.thenExecute(() -> {
+				helper.assertTrue(route.build() == null, "a build without a route is left over");
+				route.assertNothingLost();
+			})
+			.thenSucceed();
+	}
+
+	/** An ordinary block where the barrel has to go. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 600)
+	static void stoneInTheWay(FreeformTestHelper helper) {
+		inTheWay(helper, Blocks.STONE);
+	}
+
+	/** A block nobody can break where the barrel has to go. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 600)
+	static void bedrockInTheWay(FreeformTestHelper helper) {
+		inTheWay(helper, Blocks.BEDROCK);
+	}
+
+	/** Somebody's chest where the barrel has to go. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 600)
+	static void chestInTheWay(FreeformTestHelper helper) {
+		inTheWay(helper, Blocks.CHEST);
+	}
+
+	private static void inTheWay(FreeformTestHelper helper, Block block) {
+		TestRoute route = route(helper);
+		TestModule end = TestModule.under(route, 1, settings -> {});
+		helper.setBlock(route.pivot(1)
+			.above()
+			.east(), block);
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet"))
+			.thenIdle(60)
+			.thenExecute(route::assertNothingLost)
+			.thenSucceed();
+	}
+
+	/** The chunk with the build unloads and loads again in the middle of a turn. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
+	static void buildSavedAndLoadedOnTheWay(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		TestModule.under(route, 1, settings -> settings.turn(Axis.X, 90, TurnMode.ON_THE_WAY));
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
+			.thenExecute(() -> {
+				FreeformContraptionEntity old = route.movingBuild();
+				FreeformContraptionEntity loaded = helper.saveAndReload(old);
+				helper.assertNear(loaded.position(), old.position(), 1e-6, "loaded build");
+				double turned = loaded.turn()
+					.angleTo(old.turn());
+				helper.assertTrue(turned < .01, "turned " + turned + " degrees by loading");
+			})
+			.thenIdle(2)
+			.thenExecute(route::assertNothingLost)
+			.thenWaitUntil(() -> {
+				helper.assertTrue(route.build() == null, "still moving");
+				route.assertNothingLost();
+			})
+			.thenExecute(() -> route.handle()
+				.call(0))
+			.thenWaitUntil(() -> route.assertPlaced(0))
+			.thenSucceed();
+	}
+
+	/** Only the chunk with the drive unloads and loads again. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
+	static void driveSavedAndLoadedOnTheWay(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
+			.thenExecute(() -> {
+				RouteDriveBlockEntity old = route.drive();
+				BlockPos pos = old.getBlockPos();
+				CompoundTag saved = old.saveWithFullMetadata(helper.getLevel()
+					.registryAccess());
+				old.onChunkUnloaded();
+				helper.getLevel()
+					.removeBlockEntity(pos);
+				helper.getLevel()
+					.setBlockEntity(BlockEntity.loadStatic(pos, helper.getLevel()
+						.getBlockState(pos), saved,
+						helper.getLevel()
+							.registryAccess()));
+			})
+			.thenIdle(5)
+			.thenExecute(() -> {
+				route.movingBuild();
+				route.assertNothingLost();
+			})
+			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenExecute(() -> route.handle()
+				.call(0))
+			.thenWaitUntil(() -> route.assertPlaced(0))
+			.thenSucceed();
+	}
+
+	/** After a crash the world can hold an old copy of the build. It must not become a second set of blocks. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
+	static void secondCopyGivesNothingExtra(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
+			.thenExecute(() -> {
+				CompoundTag saved = new CompoundTag();
+				route.movingBuild()
+					.save(saved);
+				saved.remove("UUID");
+				EntityType.loadEntityRecursive(saved, helper.getLevel(), copy -> {
+					helper.getLevel()
+						.addFreshEntity(copy);
+					return copy;
+				});
+			})
+			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenSucceed();
+	}
+
+	/** A long arm at full speed. Its tip should not jump through people. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800, required = false)
+	static void tipOfTheBuildStaysBelowOneBlockPerTick(FreeformTestHelper helper) {
+		TestRoute route = new TestRoute(helper, 256, new BlockPos(5, 5, 5), new BlockPos(9, 5, 9))
+			.build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)
+			.withPlatform(4)
+			.start();
+		TestModule.under(route, 1, settings -> settings.turn(Axis.Y, 180, TurnMode.ON_THE_SPOT));
+		Vec3[] last = new Vec3[1];
+		double[] fastest = new double[1];
+		helper.onEachTick(() -> {
+			for (AbstractContraptionEntity build : route.builds()) {
+				Vec3 now = build.toGlobalVector(new Vec3(4.5, 1.5, 4.5), 1);
+				if (last[0] != null)
+					fastest[0] = Math.max(fastest[0], now.distanceTo(last[0]));
+				last[0] = now;
+			}
+		});
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> helper.assertTrue(route.build() != null, "not started"))
+			.thenWaitUntil(() -> helper.assertTrue(route.build() == null, "still moving"))
+			.thenExecute(() -> helper.assertTrue(fastest[0] < 1, "the tip moves %.1f blocks per tick".formatted(fastest[0])))
+			.thenSucceed();
+	}
+}

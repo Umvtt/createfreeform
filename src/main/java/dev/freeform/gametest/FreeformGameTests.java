@@ -24,7 +24,8 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class FreeformGameTests {
 	static final String NAMESPACE = "freeform";
 
-	private static final List<Class<?>> CLASSES = List.of(TestHelperTests.class);
+	private static final List<Class<?>> CLASSES = List.of(TestHelperTests.class, MovementTests.class,
+		TurnTests.class, RiderTests.class, SafetyTests.class);
 
 	private FreeformGameTests() {}
 
