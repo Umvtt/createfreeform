@@ -41,9 +41,14 @@ final class RestartTests {
 	}
 
 	private static TestRoute route(FreeformTestHelper helper, int rpm) {
-		TestRoute route = new TestRoute(helper, rpm, helper.relativePos(START), helper.relativePos(END));
+		TestRoute route = new TestRoute(helper, rpm, relative(helper, START), relative(helper, END));
 		route.area = new AABB(Vec3.atLowerCornerOf(START), Vec3.atLowerCornerOf(END)).inflate(8);
 		return route;
+	}
+
+	/** The helper's own relativePos looks the wrong way. */
+	private static BlockPos relative(FreeformTestHelper helper, BlockPos pos) {
+		return pos.subtract(helper.absolutePos(BlockPos.ZERO));
 	}
 
 	private static void keepLoaded(FreeformTestHelper helper) {
