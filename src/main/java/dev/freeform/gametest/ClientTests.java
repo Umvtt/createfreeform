@@ -2,6 +2,7 @@ package dev.freeform.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -50,12 +51,12 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
  * Starts the real game with a real player, who stands on moving builds. Create moves a standing player in that player's
- * own game, so the test server can't see it. Runs only with FREEFORM_CLIENT_TEST=1 (client.yml); pictures go to the
+ * own game, so the test server can't see it. Runs only with FREEFORM_CLIENT_TEST=rides (client.yml); pictures go to the
  * screenshots folder.
  */
 @EventBusSubscriber(modid = FreeformGameTests.NAMESPACE, value = Dist.CLIENT)
 final class ClientTests {
-	private static final boolean WANTED = "1".equals(System.getenv("FREEFORM_CLIENT_TEST"));
+	private static final boolean WANTED = "rides".equals(System.getenv("FREEFORM_CLIENT_TEST"));
 	private static final int GROUND = -60;
 	/** Where the player stands, from the corner of the carriage's block. */
 	private static final Vec3 SPOT = new Vec3(-1, 2, 1.5);
@@ -126,15 +127,7 @@ final class ClientTests {
 					return;
 				TestResultFile.begin(RIDES.size());
 				picture(mc, "title");
-				LevelSettings settings = new LevelSettings("freeform-test", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
-					new GameRules(), WorldDataConfiguration.DEFAULT);
-				mc.createWorldOpenFlows()
-					.createFreshLevel("freeform-test", settings, new WorldOptions(1, false, false),
-						registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
-							.getHolderOrThrow(WorldPresets.FLAT)
-							.value()
-							.createWorldDimensions(),
-						mc.screen);
+				openWorld(mc);
 				go(Step.LOADING);
 			}
 			case LOADING -> {
@@ -267,6 +260,19 @@ final class ClientTests {
 				.getDefaultState());
 	}
 
+	/** A new flat world. */
+	static void openWorld(Minecraft mc) {
+		LevelSettings settings = new LevelSettings("freeform-test", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+			new GameRules(), WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows()
+			.createFreshLevel("freeform-test", settings, new WorldOptions(1, false, false),
+				registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
+					.getHolderOrThrow(WorldPresets.FLAT)
+					.value()
+					.createWorldDimensions(),
+				mc.screen);
+	}
+
 	private static Ride ride() {
 		return RIDES.get(ride);
 	}
@@ -290,17 +296,21 @@ final class ClientTests {
 		return "(%.1f, %.1f, %.1f)".formatted(vec.x, vec.y, vec.z);
 	}
 
-	private static void picture(Minecraft mc, String name) {
+	static void picture(Minecraft mc, String name) {
 		Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), message -> {});
 	}
 
 	// on the server's side
 
-	private interface ServerWork {
+	interface ServerWork {
 		void run(ServerLevel level, ServerPlayer player);
 	}
 
 	private static void onServer(Minecraft mc, ServerWork work) {
+		onServer(mc, work, error -> problem = error);
+	}
+
+	static void onServer(Minecraft mc, ServerWork work, Consumer<String> failed) {
 		mc.getSingleplayerServer()
 			.execute(() -> {
 				ServerPlayer player = mc.getSingleplayerServer()
@@ -311,7 +321,7 @@ final class ClientTests {
 					work.run(player.serverLevel(), player);
 				} catch (RuntimeException e) {
 					Freeform.LOGGER.error("Client test, server side", e);
-					problem = e.toString();
+					failed.accept(e.toString());
 				}
 			});
 	}
