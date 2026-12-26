@@ -10,6 +10,15 @@ Same three ways as Create, nothing new to learn:
 3. **Redstone:** every module except the signal one is switched off while it is powered. So one route can turn or not turn, stop or not stop, with a lever. A signal module and a call button have their own redstone behaviour.
 Goggles show what a block does right now in plain words, and why it does nothing if it doesn't (no route, switched off).
 
+## Starting a build and taking it apart
+- **Glue:** Create's Super Glue, or Create Simulated's Honey Glue (it comes with Aeronautics). Both kinds are there again after the build has become blocks.
+- **Click the drive with an empty hand:** starts the build. While it moves, one click turns it into blocks at the next point where it fits, and a second click does it right away. If it isn't moving, one click is enough.
+- **Sneak and right click the build with a wrench:** takes it apart right away. This needs no drive and no route.
+- "Right away" means straightened up, in the nearest place where nothing is in the way: at most 8 blocks off, or at a point of its route. Nothing in the world is replaced except what you could build over yourself, like grass or water. A message tells where it went, or what is in the way if there is no room at all; then it stays a moving build.
+- **The drive is broken:** the build waits 10 seconds for a new one in the same spot, which joins the old route. Then it becomes blocks by itself, at most 3 blocks off. **All waypoints are broken:** the same, but it goes on to the point ahead first.
+- A build that rests but can't become blocks says why on the drive's goggles: it is tilted, it stands between two blocks, or which block is in the way.
+- A build that came apart between two points has to be put back on a point of the route before it can go again.
+
 ## Modules (stick on any free side of the drive or a waypoint)
 All: `facing` = away from the node, plus `powered` (added by controls; a blockstate file may leave it out). Fall off when the node is removed. Can't be put on the carriage's side or on a side with a shaft. Settings count from the next trip.
 

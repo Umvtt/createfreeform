@@ -16,6 +16,9 @@ Every push is compiled and tested on GitHub (`.github/workflows/build.yml`). The
 - Wait for a condition, not for a number of ticks: chunks load in real time.
 - New empty templates: `python3 tools/make_empty_structure.py --help`.
 
+## Honey Glue
+The tests with Create Simulated's Honey Glue (`TakeApartTests.honeyGlue...`) only do something in the run beside other mods. In a normal run they pass without looking.
+
 ## What these tests can't see
 Create moves a player who STANDS on a build in that player's own game, not on the test server. "A real player" below covers one player; two or more players, walking, jumping, sounds and smoothness have to be tried by people.
 

@@ -9,7 +9,7 @@ Download: the `.jar` on the [Releases page](https://github.com/Umvtt/createfreef
 ## Your first route
 1. Place a **Route Drive** and give it rotation from behind. Faster rotation means a faster build.
 2. Hold **Waypoints**, right click the drive, then place waypoints one after another, up to 64 blocks apart in any direction. Click the drive again to close a loop.
-3. Put a **Freeform Carriage** on the front of the drive and glue your build to it with Super Glue. The build turns around the carriage.
+3. Put a **Freeform Carriage** on the front of the drive and glue your build to it with Super Glue, or with the Honey Glue of Create Aeronautics. The build turns around the carriage.
 4. Right click the drive with an empty hand. It goes.
 
 The two boxes on the side of the drive choose when it runs (all the time, one stop per redstone pulse, only when called) and when the build turns back into blocks.
@@ -31,7 +31,8 @@ A **Call Button** calls the build. A **Stop Panel** glued inside the build picks
 ## Good to know
 - A build only turns back into blocks where it fits exactly: at a multiple of 90 degrees, with free room. Otherwise it waits as a moving build and nothing is lost.
 - It passes through walls on the way, as Create's own moving builds do.
-- If you break the drive while the build is away, the build stays where it is. Place a new drive in the same spot and it is taken over.
+- **Taking it apart:** click the drive with an empty hand and the build turns into blocks at the next point. Click twice to do it right away. Or sneak and right click the build itself with a wrench; that always works, also without a drive.
+- If you break the drive while the build is away, the build waits 10 seconds for a new one in the same spot. After that it turns back into blocks. It does the same when all waypoints are gone.
 - Limits for a world are in `serverconfig/freeform-server.toml`.
 - Create 6.0.10 can crash when something sits exactly in the middle of a block of any moving build. Freeform catches that.
 

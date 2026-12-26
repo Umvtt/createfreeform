@@ -9,6 +9,7 @@ import dev.freeform.api.RunMode;
 import dev.freeform.content.carriage.CarriageBlock;
 import dev.freeform.content.contraption.FreeformContraptionEntity;
 import dev.freeform.content.drive.RouteDriveBlock;
+import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.content.waypoint.LinkedNode;
 import dev.freeform.content.waypoint.WaypointBlock;
 import dev.freeform.registry.FreeformBlocks;
@@ -165,11 +166,11 @@ final class CoreMotionTests {
 			// A new drive in the same place takes it over, and it goes on.
 			.thenExecute(() -> helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState()
 				.setValue(RouteDriveBlock.FACING, Direction.UP)))
-			.thenWaitUntil(() -> assertPlacedAt(helper, END))
-			// It has joined the old route, so it can go back too.
-			.thenExecute(() -> route(helper).call(0))
-			.thenIdle(20)
-			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
+			// It has joined the old route, so it goes back and forth like any drive.
+			.thenExecute(() -> helper.assertTrue(!((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE)).hasNoRoute(),
+				"no waypoint is linked to it"))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 0, "node"))
 			.thenSucceed();
 	}
 
