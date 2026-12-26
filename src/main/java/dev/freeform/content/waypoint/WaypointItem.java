@@ -67,10 +67,10 @@ public class WaypointItem extends ClickToLinkBlockItem {
 
 		BlockPlaceContext placement = new BlockPlaceContext(context);
 		BlockPos placed = placement.getClickedPos();
-		if (selected != null && !selected.nodePos().closerThan(placed, LinkedNode.MAX_DISTANCE + 0.5)) {
+		if (selected != null && !selected.nodePos().closerThan(placed, LinkedNode.maxDistance() + 0.5)) {
 			if (level.isClientSide)
 				return InteractionResult.FAIL;
-			return deny(player, Freeform.text("waypoint.too_far", LinkedNode.MAX_DISTANCE));
+			return deny(player, Freeform.text("waypoint.too_far", LinkedNode.maxDistance()));
 		}
 		// A creative player keeps the same stack, so what is written on it must not end up in the block.
 		InteractionResult result = place(placement);
@@ -116,7 +116,7 @@ public class WaypointItem extends ClickToLinkBlockItem {
 
 	@Override
 	public int getMaxDistanceFromSelection() {
-		return LinkedNode.MAX_DISTANCE;
+		return LinkedNode.maxDistance();
 	}
 
 	@Override

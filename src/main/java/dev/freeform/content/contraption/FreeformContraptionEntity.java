@@ -13,6 +13,7 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.utility.ServerSpeedProvider;
 
 import dev.engine_room.flywheel.lib.transform.TransformStack;
+import dev.freeform.FreeformConfig;
 import dev.freeform.api.NodeModule;
 import dev.freeform.api.NodeVisit;
 import dev.freeform.api.RouteHandle;
@@ -60,8 +61,6 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private static final int SYNC_TICKS = 10;
 	private static final int SMOOTH_TICKS = 15;
 	private static final int IDLE_TICKS = 20;
-	/** Blocks per tick that turning may add at the far end of a build. */
-	private static final double MAX_EDGE_SPEED = 0.5;
 
 	@Nullable
 	private RoutePlan plan;
@@ -285,8 +284,9 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private Motion.Order order() {
 		int direction = brain.halted || brain.blocked ? 0 : brain.direction;
 		float speed = Math.abs(rpm);
-		return new Motion.Order(KineticBlockEntity.convertToLinear(speed), KineticBlockEntity.convertToAngular(speed),
-			Math.toDegrees(MAX_EDGE_SPEED / Math.max(1, reach())), direction, SMOOTH_TICKS, node -> brain.placeRequested || brain.haltsAt(plan.route(), node));
+		return new Motion.Order(KineticBlockEntity.convertToLinear(speed), FreeformConfig.MAX_SPEED.get(),
+			KineticBlockEntity.convertToAngular(speed), Math.toDegrees(FreeformConfig.MAX_EDGE_SPEED.get() / Math.max(1, reach())), direction, SMOOTH_TICKS,
+			node -> brain.placeRequested || brain.haltsAt(plan.route(), node));
 	}
 
 	/** From the pivot to the farthest corner. */

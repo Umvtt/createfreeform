@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import com.simibubi.create.content.contraptions.StructureTransform;
 
 import dev.freeform.Freeform;
+import dev.freeform.FreeformConfig;
 import dev.freeform.api.RouteNode;
 import dev.freeform.core.NodeConfig;
 import dev.freeform.core.math.NodeSpec;
@@ -23,7 +24,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** A drive or waypoint that knows its neighbours on the route. */
 public interface LinkedNode extends RouteNode {
-	int MAX_DISTANCE = 64;
+	/** Most blocks between two nodes. */
+	static int maxDistance() {
+		return FreeformConfig.MAX_DISTANCE.get();
+	}
 
 	Links links();
 
@@ -107,8 +111,8 @@ public interface LinkedNode extends RouteNode {
 	static Component checkLink(LinkedNode from, LinkedNode to) {
 		if (from == to || from.nodePos().equals(to.nodePos()))
 			return Freeform.text("waypoint.same");
-		if (!from.nodePos().closerThan(to.nodePos(), MAX_DISTANCE + 0.5))
-			return Freeform.text("waypoint.too_far", MAX_DISTANCE);
+		if (!from.nodePos().closerThan(to.nodePos(), maxDistance() + 0.5))
+			return Freeform.text("waypoint.too_far", maxDistance());
 		// Only the drive may close a circle, or the route would have no start.
 		if (!(to instanceof RouteStart)) {
 			LinkedNode walk = from;
