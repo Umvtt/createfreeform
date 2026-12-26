@@ -1,0 +1,25 @@
+// Adds other mods to every run, for testing only: ./gradlew runGameTestServer -I tools/compat.init.gradle
+// Used by .github/workflows/compat.yml. Nothing here ends up in our mod.
+// Written as maven.modrinth:<project>:<version id>. Ids are exact; the version number alone can mean the Fabric file.
+def mods = [
+    "maven.modrinth:sable:vmXpTRHT",                              // 2.0.7, NeoForge
+    "maven.modrinth:create-aeronautics:demX2roU",                 // 1.3.3, contains Simulated and Offroad
+    "maven.modrinth:create-aeronautics-physics-gantry:8IcRtSU0",  // 1.2.1
+    "maven.modrinth:cc-tweaked:2jhB1Ii4",                         // 1.122.0, NeoForge
+    "maven.modrinth:cc-sable:j0UWQoMG",                           // 1.3.4, NeoForge
+]
+
+allprojects { project ->
+    project.plugins.withId("java") {
+        project.repositories.exclusiveContent {
+            forRepository {
+                project.repositories.maven {
+                    name = "Modrinth"
+                    url = "https://api.modrinth.com/maven"
+                }
+            }
+            filter { includeGroup "maven.modrinth" }
+        }
+        mods.each { project.dependencies.add("runtimeOnly", it) }
+    }
+}
