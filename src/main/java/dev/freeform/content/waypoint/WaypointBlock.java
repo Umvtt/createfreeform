@@ -3,7 +3,6 @@ package dev.freeform.content.waypoint;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import com.simibubi.create.foundation.block.IBE;
 
-import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RunMode;
 import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.core.RouteLookup;
@@ -65,8 +64,7 @@ public class WaypointBlock extends Block implements IBE<WaypointBlockEntity>, IW
 		RouteDriveBlockEntity drive = RouteLookup.driveOf(level, pos);
 		if (drive == null || drive.runMode() != RunMode.ON_CALL)
 			return;
-		RouteHandle route = drive;
-		route.call(drive.indexOf(pos));
+		drive.call(drive.nodeAt(pos));
 	}
 
 	@Override

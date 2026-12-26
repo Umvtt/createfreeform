@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "minecraft:bell"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    }
+  },
+  "pattern": [
+    "X",
+    "C"
+  ],
+  "result": {
+    "count": 2,
+    "id": "freeform:stop_module"
+  }
+}

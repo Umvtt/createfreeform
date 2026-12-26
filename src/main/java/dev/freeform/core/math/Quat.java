@@ -74,7 +74,7 @@ public record Quat(double x, double y, double z, double w) {
 		double r02 = 2 * (x * z + w * y);
 		double r00 = 1 - 2 * (y * y + z * z);
 		double r11 = 1 - 2 * (x * x + z * z);
-		if (r11 > 1 - 1e-9)
+		if (r11 > 1 - 1e-8)
 			return new float[] { 0, (float) Math.toDegrees(Math.atan2(r02, r00)), 0 };
 
 		double r20 = 2 * (x * z - w * y);
@@ -85,8 +85,17 @@ public record Quat(double x, double y, double z, double w) {
 		double r10 = 2 * (x * y + w * z);
 		double r21 = 2 * (y * z + w * x);
 		double r22 = 1 - 2 * (x * x + y * y);
-		return new float[] { (float) Math.toDegrees(Math.atan2(r21, r22)), (float) Math.toDegrees(Math.asin(-r20)),
-			(float) Math.toDegrees(Math.atan2(r10, r00)) };
+		double ex = Math.toDegrees(Math.atan2(r21, r22));
+		double ey = Math.toDegrees(Math.asin(-r20));
+		double ez = Math.toDegrees(Math.atan2(r10, r00));
+		// Each rotation has two descriptions. Take the one that tilts less, so a slightly tilted build that turned
+		// 180 degrees doesn't read as one lying on its roof.
+		if (Math.abs(ex) + Math.abs(ez) > 180) {
+			ex += ex > 0 ? -180 : 180;
+			ez += ez > 0 ? -180 : 180;
+			ey = 180 - ey;
+		}
+		return new float[] { (float) ex, (float) ey, (float) ez };
 	}
 
 	public static Quat fromEulerXYZ(double ex, double ey, double ez) {

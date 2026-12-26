@@ -33,5 +33,6 @@
   "freeform.goggles.no_drive": "Not linked to a drive",
   "freeform.goggles.node": "Point %s of the route",
   "freeform.goggles.route": "%s points, %s named stops",
-  "freeform.goggles.loop": "Loop with %s points, %s named stops"
+  "freeform.goggles.loop": "Loop with %s points, %s named stops",
+  "freeform.problem.too_much_data": "The build holds too much data to move (too many full chests?)"
 }

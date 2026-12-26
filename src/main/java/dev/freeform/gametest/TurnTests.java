@@ -154,8 +154,7 @@ final class TurnTests {
 			for (FreeformContraptionEntity build : route.builds()) {
 				for (Vec3 point : points) {
 					Vec3 world = build.toGlobalVector(point, 1);
-					Vec3 local = ContraptionCollider.worldToLocalPos(world, build)
-						.add(.5, .5, .5);
+					Vec3 local = ContraptionCollider.worldToLocalPos(world, build);
 					helper.assertTrue(local.distanceTo(point) < 0.01, "collision sees %s at %s".formatted(point, local));
 					Vec3 undone = build.toLocalVector(world, 1);
 					helper.assertTrue(undone.distanceTo(point) < 0.001, "turning back gives %s for %s".formatted(undone, point));

@@ -1,0 +1,30 @@
+{
+ "variants": {
+  "facing=up": {
+   "model": "freeform:block/route_drive/block"
+  },
+  "facing=down": {
+   "model": "freeform:block/route_drive/block",
+   "x": 180
+  },
+  "facing=south": {
+   "model": "freeform:block/route_drive/block",
+   "x": 270
+  },
+  "facing=west": {
+   "model": "freeform:block/route_drive/block",
+   "x": 270,
+   "y": 90
+  },
+  "facing=north": {
+   "model": "freeform:block/route_drive/block",
+   "x": 270,
+   "y": 180
+  },
+  "facing=east": {
+   "model": "freeform:block/route_drive/block",
+   "x": 270,
+   "y": 270
+  }
+ }
+}

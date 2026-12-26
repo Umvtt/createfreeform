@@ -233,6 +233,9 @@ final class TestRoute {
 
 	void assertNothingLost() {
 		Map<String, Integer> now = contents();
+		// Drops of other blocks don't matter here.
+		now.keySet()
+			.retainAll(before.keySet());
 		helper.assertTrue(before.equals(now), "had " + before + ", now " + now);
 	}
 

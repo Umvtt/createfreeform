@@ -27,6 +27,8 @@ public class RouteBrain {
 	public int direction;
 	/** Ticks left to rest here. */
 	public int wait;
+	/** The land ahead is not loaded, or the drive is gone. */
+	public boolean blocked;
 	/** Asked to become blocks at the next node. */
 	public boolean placeRequested;
 	private int heading = 1;
@@ -209,6 +211,7 @@ public class RouteBrain {
 		tag.putInt("Wait", wait);
 		tag.putByte("Heading", (byte) heading);
 		tag.putBoolean("Step", stepRequested);
+		tag.putBoolean("Blocked", blocked);
 		tag.putBoolean("Place", placeRequested);
 		tag.putIntArray("Calls", calls);
 		return tag;
@@ -226,6 +229,7 @@ public class RouteBrain {
 		wait = tag.getInt("Wait");
 		heading = tag.getByte("Heading") < 0 ? -1 : 1;
 		stepRequested = tag.getBoolean("Step");
+		blocked = tag.getBoolean("Blocked");
 		placeRequested = tag.getBoolean("Place");
 		calls = new ArrayList<>();
 		for (int call : tag.getIntArray("Calls"))

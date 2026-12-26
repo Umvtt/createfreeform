@@ -1,0 +1,56 @@
+{
+ "variants": {
+  "facing=up,linked=false": {
+   "model": "freeform:block/waypoint/block"
+  },
+  "facing=up,linked=true": {
+   "model": "freeform:block/waypoint/block_linked"
+  },
+  "facing=down,linked=false": {
+   "model": "freeform:block/waypoint/block",
+   "x": 180
+  },
+  "facing=down,linked=true": {
+   "model": "freeform:block/waypoint/block_linked",
+   "x": 180
+  },
+  "facing=south,linked=false": {
+   "model": "freeform:block/waypoint/block",
+   "x": 270
+  },
+  "facing=south,linked=true": {
+   "model": "freeform:block/waypoint/block_linked",
+   "x": 270
+  },
+  "facing=west,linked=false": {
+   "model": "freeform:block/waypoint/block",
+   "x": 270,
+   "y": 90
+  },
+  "facing=west,linked=true": {
+   "model": "freeform:block/waypoint/block_linked",
+   "x": 270,
+   "y": 90
+  },
+  "facing=north,linked=false": {
+   "model": "freeform:block/waypoint/block",
+   "x": 270,
+   "y": 180
+  },
+  "facing=north,linked=true": {
+   "model": "freeform:block/waypoint/block_linked",
+   "x": 270,
+   "y": 180
+  },
+  "facing=east,linked=false": {
+   "model": "freeform:block/waypoint/block",
+   "x": 270,
+   "y": 270
+  },
+  "facing=east,linked=true": {
+   "model": "freeform:block/waypoint/block_linked",
+   "x": 270,
+   "y": 270
+  }
+ }
+}
