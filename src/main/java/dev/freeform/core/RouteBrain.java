@@ -177,6 +177,14 @@ public class RouteBrain {
 		endTripAtDeadEnd(route, node);
 	}
 
+	/** Someone wants it to stay here: forget the trip and all calls. */
+	public void endTrip() {
+		calls.clear();
+		stepRequested = false;
+		target = -1;
+		direction = 0;
+	}
+
 	/** Ends a trip that points out of an open route, which happens when the route was changed on the way. */
 	public void endTripAtDeadEnd(Route route, int node) {
 		if (direction != 0 && !route.isLoop() && node == (direction > 0 ? route.size() - 1 : 0)) {

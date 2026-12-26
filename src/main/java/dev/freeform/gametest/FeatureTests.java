@@ -36,6 +36,7 @@ import dev.freeform.content.module.StopModuleBlockEntity;
 import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.content.waypoint.LinkedNode;
 import dev.freeform.registry.FreeformBlocks;
+import dev.freeform.registry.FreeformTabs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -43,6 +44,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
@@ -374,9 +376,28 @@ final class FeatureTests {
 				helper.assertValueEqual(FreeformTestHelper.itemCount(build(helper)), 40, "items");
 				route(helper).call(0);
 			})
+			// It still wants to become blocks, and here it can. After that it goes home on a new call.
+			.thenWaitUntil(() -> assertPlacedAt(helper, CORNER))
+			.thenIdle(40)
+			.thenExecute(() -> {
+				assertPlacedAt(helper, CORNER);
+				helper.assertTrue(route(helper).call(0), "The call was not taken");
+			})
 			.thenIdle(20)
 			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
 			.thenSucceed();
+	}
+
+	/** An item that is listed twice stops the game when someone opens the creative inventory. */
+	@GameTest(template = "empty_16x16x16")
+	static void creativeTabsCanBeBuilt(FreeformTestHelper helper) {
+		CreativeModeTabs.tryRebuildTabContents(helper.getLevel()
+			.enabledFeatures(), true, helper.getLevel()
+				.registryAccess());
+		helper.assertValueEqual(FreeformTabs.MAIN.get()
+			.getDisplayItems()
+			.size(), 12, "items in our tab");
+		helper.succeed();
 	}
 
 	/** A route may only be closed at its own drive, or it would take another route's build. */

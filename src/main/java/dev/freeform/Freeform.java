@@ -17,7 +17,9 @@ import dev.freeform.registry.FreeformTabs;
 import net.createmod.catnip.lang.FontHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -33,6 +35,8 @@ public class Freeform {
 
 	/** Every block, item and block entity of the mod is registered through this. */
 	public static final CreateRegistrate REGISTRATE = CreateRegistrate.create(ID)
+		// Our own tab lists the items. Registrate would add them to the search tab a second time, and that stops the game.
+		.defaultCreativeTab((ResourceKey<CreativeModeTab>) null)
 		.setTooltipModifierFactory(item -> new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE)
 			.andThen(TooltipModifier.mapNull(KineticStats.create(item))));
 

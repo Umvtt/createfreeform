@@ -298,6 +298,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (plan != null)
 			known = plan;
 		stale = true;
+		if (!keepRunning)
+			brain.endTrip();
 		if (plan != null && node != -1)
 			restNode = plan.entry(node).pos();
 		armed = keepRunning && node != -1;
