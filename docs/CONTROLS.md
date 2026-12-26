@@ -17,7 +17,7 @@ All: `facing` = away from the node, plus `powered` (added by controls; a blockst
 |---|---|---|---|
 | `turn_module` | four rows: on the way / on the spot, each clockwise / counter-clockwise as you look at the module; columns are degrees | 0-180, 1 degree steps, Shift snaps to 15 | on the way, clockwise, 90 |
 | `wait_module` | rows: ticks, seconds, minutes | 1-60 each | 3 seconds |
-| `speed_module` | percent of the drive's speed for the leg that leaves here | 10%-400%, 10% steps | 50% |
+| `speed_module` | speed of the leg that leaves here as a percentage of the drive's, and smoothness (time to full speed and back) | 10%-400%, 10% steps; 0-10 s, 0.25 s steps | 50%, 0.75 s |
 | `curve_module` | radius in blocks | 1-32 | 3 |
 | `stop_module` | no box: right click opens the name screen. The name shows when you look at it | 24 letters | no name (gets a number) |
 | `signal_module` | icons: signal while the build rests here / pulse when it arrives or passes / hold it until powered / hold it while powered | - | signal while it rests |
@@ -52,7 +52,7 @@ Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on
 Sizes, scroll box places and screens follow docs/LOOKS.md and docs/SCREENS.md.
 
 ## Open
-- Smoothness as a setting: needs `NodeSettings.easing(float blocks)` from the movement part; the speed module would get a second row for it.
+- Smoothness (second row of the speed module, 0 to 10 s until full speed, 0.75 s by default) is stored, shown and passed to `NodeSettings.smoothTicks`; the movement part doesn't use it yet.
 - A call button that rides on a build only works while it stands as blocks near a stop. Inside a cabin the stop panel is the right block.
 
 ## Worth a game test (on top of `FeatureTests`)

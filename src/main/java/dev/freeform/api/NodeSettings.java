@@ -15,6 +15,12 @@ public interface NodeSettings {
 	/** Multiplies the travel speed of the leg that starts here (0.1 to 4). Factors multiply. */
 	void speedFactor(float factor);
 
+	/**
+	 * Ticks from standing still to full speed, and back, on the leg that starts here, in both directions. 0 is at once.
+	 * The longest wins. A leg where nobody asks for this takes 15.
+	 */
+	default void smoothTicks(int ticks) {}
+
 	/** Rounds the corner at this node, in blocks. The largest wins; it is limited to half of the shorter leg. */
 	void cornerRadius(float blocks);
 
