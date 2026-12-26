@@ -5,6 +5,8 @@ name: With other mods
 
 on:
   workflow_dispatch:
+  push:
+    paths: [.github/workflows/compat.yml, tools/compat.init.gradle]
   schedule:
     - cron: '23 4 * * 1' # Mondays
 
