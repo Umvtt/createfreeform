@@ -44,8 +44,8 @@ Turn: more than 180 degrees = a second module on the opposite side (they add up)
 - Comparator gives the number of the current step. Goggles show the step and what it waits for.
 - While it is there the drive only goes where it is told; call buttons and panels still work in between.
 
-## Umut's lift with this
-Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on the top one ("Top") and the last one ("Reactor"), curve module on the middle one. Two call buttons on the walls, a stop panel in the car. For a lift that goes by itself: a sequencer with Go to Reactor, Wait 10 s, Go to Top, Wait 10 s, start "always runs".
+## Example: a lift that goes down diagonally, then sideways
+Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on the top one ("Top") and the last one ("Bottom"), curve module on the middle one. Two call buttons on the walls, a stop panel in the car. For a lift that goes by itself: a sequencer with Go to Bottom, Wait 10 s, Go to Top, Wait 10 s, start "always runs".
 
 ## For looks: shapes the code uses
 Model must fit these, in pixels; "node" side is where it sticks on.
