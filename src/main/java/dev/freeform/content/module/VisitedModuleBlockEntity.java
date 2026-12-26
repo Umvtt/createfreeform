@@ -2,7 +2,8 @@ package dev.freeform.content.module;
 
 import dev.freeform.api.NodeVisit;
 import dev.freeform.api.RouteHandle;
-import dev.freeform.api.RoutePhase;
+import dev.freeform.api.RouteNode;
+import dev.freeform.content.carriage.CarriageBlock;
 import dev.freeform.content.controls.RouteLinks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -16,6 +17,7 @@ public abstract class VisitedModuleBlockEntity extends RouteModuleBlockEntity {
 
 	protected VisitedModuleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
+		setLazyTickRate(20);
 	}
 
 	public boolean isBuildHere() {
@@ -44,18 +46,44 @@ public abstract class VisitedModuleBlockEntity extends RouteModuleBlockEntity {
 		setBuildHere(false);
 	}
 
-	/** Catches builds that went away without departing, for example because someone broke them. */
+	/** Catches what comes without an arrival or departure: a new carriage, a broken build, a module added later. */
 	@Override
 	public void lazyTick() {
 		super.lazyTick();
-		if (!buildHere || level == null || level.isClientSide)
+		if (level != null && !level.isClientSide)
+			lookForBuild();
+	}
+
+	private void lookForBuild() {
+		BlockPos nodePos = attachedNode();
+		if (!(level.getBlockEntity(nodePos) instanceof RouteNode node) || !level.isLoaded(node.carriagePos()))
 			return;
-		RouteHandle route = RouteHandle.ofNode(level, attachedNode());
+		if (level.getBlockState(node.carriagePos())
+			.getBlock() instanceof CarriageBlock) {
+			setBuildHere(true);
+			return;
+		}
+
+		RouteHandle route = RouteHandle.ofNode(level, nodePos);
 		if (route == null)
 			return;
-		int node = RouteLinks.indexOf(route, attachedNode());
-		if (route.phase() == RoutePhase.NO_ROUTE || node != -1 && route.currentNode() != node)
-			setBuildHere(false);
+		boolean lastHere = route.currentNode() == RouteLinks.indexOf(route, nodePos);
+		switch (route.phase()) {
+		case RESTING, WAITING -> setBuildHere(lastHere);
+		// Real blocks, but no carriage here.
+		case PLACED, NO_ROUTE -> setBuildHere(false);
+		// It may still be here, halted before it left.
+		case MOVING, TURNING, HALTED -> {
+			if (!lastHere)
+				setBuildHere(false);
+		}
+		}
+	}
+
+	@Override
+	protected void refreshState() {
+		super.refreshState();
+		onBuildHereChanged();
 	}
 
 	@Override

@@ -2,10 +2,14 @@ package dev.freeform.content.module;
 
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import dev.freeform.api.NodeSettings;
+import dev.freeform.api.RouteNode;
 import dev.freeform.content.controls.ControlsLang;
+import dev.freeform.core.NodeConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -31,6 +35,15 @@ public class CurveModuleBlockEntity extends RouteModuleBlockEntity {
 	@Override
 	protected void contributeSettings(NodeSettings settings) {
 		settings.cornerRadius(radius.getValue());
+	}
+
+	@Nullable
+	@Override
+	protected String uselessBecause(RouteNode node) {
+		if (node.previousNode() == null || node.nextNode() == null)
+			return "no_corner";
+		return level != null && NodeConfig.read(level, node)
+			.isExact() ? "exact_point" : null;
 	}
 
 	@Override

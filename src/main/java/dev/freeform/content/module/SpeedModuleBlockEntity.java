@@ -2,9 +2,12 @@ package dev.freeform.content.module;
 
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import dev.freeform.api.NodeSettings;
+import dev.freeform.api.RouteNode;
 import dev.freeform.content.controls.ControlsLang;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -31,6 +34,12 @@ public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
 	@Override
 	protected void contributeSettings(NodeSettings settings) {
 		settings.speedFactor(speed.getValue() / 10f);
+	}
+
+	@Nullable
+	@Override
+	protected String uselessBecause(RouteNode node) {
+		return node.nextNode() == null ? "last_point" : null;
 	}
 
 	@Override

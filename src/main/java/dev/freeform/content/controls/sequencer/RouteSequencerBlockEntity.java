@@ -24,6 +24,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -102,6 +103,18 @@ public class RouteSequencerBlockEntity extends SmartBlockEntity implements Route
 		return level != null && BuiltInRegistries.BLOCK.getKey(level.getBlockState(attachedDrive())
 			.getBlock())
 			.equals(DRIVE_ID);
+	}
+
+	/** A printed schematic brings POWERED along as it was when it was saved. */
+	@Override
+	public void initialize() {
+		super.initialize();
+		if (level.isClientSide)
+			return;
+		boolean powered = level.hasNeighborSignal(worldPosition);
+		if (getBlockState().getValue(RouteSequencerBlock.POWERED) != powered)
+			level.setBlock(worldPosition, getBlockState().setValue(RouteSequencerBlock.POWERED, powered),
+				Block.UPDATE_CLIENTS);
 	}
 
 	@Override

@@ -22,13 +22,15 @@ All: `facing` = away from the node, plus `powered` (added by controls; a blockst
 | `stop_module` | no box: right click opens the name screen. The name shows when you look at it | 24 letters | no name (gets a number) |
 | `signal_module` | icons: signal while the build rests here / pulse when it arrives or passes / hold it until powered / hold it while powered | - | signal while it rests |
 
-Turn: more than 180 degrees = a second module on the opposite side (they add up).
+Turn: more than 180 degrees = a second module on the opposite side, set to the other direction (the direction is as you look at each module, so two clockwise ones facing each other cancel out).
+Goggles warn when a module can't do anything where it is: a turn module on the first point, a speed module on the last, a curve module where there is no corner or where the build stops.
 `stop_module` also has `active` (the build is here). `signal_module`'s `powered` means it gives a signal (first two modes) or gets one (the hold modes).
 
 ## Call button (`call_button`)
-- Click a stop (or its node) with the button in hand, then place it, like a Display Link. Or just place it: it links itself to the nearest stop within 16 blocks. Range 128.
+- Click a stop or any point of the route with the button in hand, then place it, like a Display Link. Or just place it: it links itself to the nearest stop (else the nearest point) within 16 blocks. Range 128.
 - Click, or a redstone pulse, does what its box says. The box only shows while you hold a wrench, so a press never opens it by accident:
   call the build here (default) / send it to the next stop / pause and go on / forget all calls.
+- Calls need the drive's mode "Only when called" (a sequencer sets that by itself); in the other modes the button and panel say so.
 - `lit` while its call is waiting or on its way, or while paused in pause mode. `powered` = pressed in.
 
 ## Stop panel (`stop_panel`)
@@ -55,9 +57,15 @@ Model must fit these, in pixels; "node" side is where it sticks on.
 - `route_sequencer`: full block; `horizontal_facing` is the side with the "screen", the opposite side touches the drive.
 - Tags to write (`data/minecraft/tags/block/mineable/{pickaxe,axe}.json`): all nine blocks, or they drop nothing. Item tooltips are yours as well (`looks.json`).
 
-## Asked of the lead
-1. `RouteHandle.nodeAt(BlockPos nodePos)`: index of a node, -1 if it is not on this route. Lets buttons and signal modules work on any node, not only stops. Until then controls look the node up in `stops()`.
-2. `RouteStop.pos` = the node's own position (we match on it).
-3. If a node gets `stop(null)` and `stop("name")`, the name wins.
-4. `NodeSettings.easing(float blocks)`: distance for speeding up and slowing down around this node. The speed module would get a second row for it ("Smoothness"). Fine to leave for later.
-5. A `call` for the node the build already rests at returns false and does nothing.
+## Open
+- Smoothness as a setting: needs `NodeSettings.easing(float blocks)` from the movement part; the speed module would get a second row for it.
+- A call button that rides on a build only works while it stands as blocks near a stop. Inside a cabin the stop panel is the right block.
+
+## Worth a game test (on top of `FeatureTests`)
+1. Every module drops when its node is broken, and can't be placed on the carriage side or the shaft side.
+2. A powered turn, wait or stop module does nothing; unpowered it works on the next trip. A lever on the waypoint itself doesn't switch its modules off.
+3. "Signal while resting" on the drive: on as soon as a carriage stands there, off when it leaves, on again when it comes back, off when someone breaks the carriage. It never powers the drive.
+4. Pulse mode: one pulse per arrival, none when the build sets off for the first time.
+5. Pressing a call button in "keep moving" mode adds no call.
+6. Call button whose waypoint was broken links to another point nearby on the next press.
+7. A lever on the sequencer does not power the drive.

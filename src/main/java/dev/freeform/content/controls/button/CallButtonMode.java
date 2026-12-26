@@ -18,6 +18,11 @@ public enum CallButtonMode implements INamedIconOptions {
 		this.icon = icon;
 	}
 
+	/** True if the press sends the build somewhere. */
+	public boolean isCall() {
+		return this == CALL_HERE || this == NEXT_STOP;
+	}
+
 	@Override
 	public AllIcons getIcon() {
 		return icon;

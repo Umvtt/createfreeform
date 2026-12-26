@@ -3,10 +3,14 @@ package dev.freeform.content.controls.panel;
 import com.simibubi.create.AllSoundEvents;
 
 import dev.freeform.api.RouteHandle;
+import dev.freeform.api.RunMode;
+import dev.freeform.content.controls.ControlsLang;
 import dev.freeform.content.controls.ControlsPackets;
+import dev.freeform.content.controls.RouteLinks;
 import io.netty.buffer.ByteBuf;
 import net.createmod.catnip.net.base.ServerboundPacketPayload;
 import net.createmod.catnip.platform.CatnipServices;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -49,9 +53,17 @@ public record StopPanelCommandPacket(int entityId, BlockPos pos, int node) imple
 			route.setHalted(!route.isHalted());
 		else if (route.stops()
 			.stream()
-			.anyMatch(stop -> stop.node() == node))
-			route.call(node);
-		else
+			.anyMatch(stop -> stop.node() == node)) {
+			boolean onCall = route.runMode() == RunMode.ON_CALL;
+			if (!onCall || !RouteLinks.call(route, node)) {
+				AllSoundEvents.DENY.play(player.level(), null, panel.centre(), 1, 1);
+				player.displayClientMessage(
+					ControlsLang.component(onCall ? "call_button.build_far_away" : "call_button.not_on_call")
+						.withStyle(ChatFormatting.RED),
+					true);
+				return;
+			}
+		} else
 			return;
 
 		AllSoundEvents.CONTROLLER_CLICK.play(player.level(), null, panel.centre(), 1, route.isHalted() ? 0.8f : 1.5f);

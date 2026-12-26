@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import dev.freeform.api.NodeModule;
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteNode;
+import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RouteStop;
 import dev.freeform.content.module.StopModuleBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -82,5 +83,19 @@ public class RouteLinks {
 	/** Index of a node on the route, or -1. */
 	public static int indexOf(RouteHandle route, @Nullable BlockPos nodePos) {
 		return nodePos == null ? -1 : route.nodeAt(nodePos);
+	}
+
+	/** True if the build stands still at this node. */
+	public static boolean restsAt(RouteHandle route, int node) {
+		return route.currentNode() == node && switch (route.phase()) {
+		case PLACED, RESTING, WAITING -> true;
+		case MOVING, TURNING, HALTED, NO_ROUTE -> false;
+		};
+	}
+
+	/** Calls the build. True if it comes, is called already, or stands there. */
+	public static boolean call(RouteHandle route, int node) {
+		return restsAt(route, node) || route.pendingCalls()
+			.contains(node) || route.call(node) || route.phase() == RoutePhase.HALTED && route.currentNode() == node;
 	}
 }

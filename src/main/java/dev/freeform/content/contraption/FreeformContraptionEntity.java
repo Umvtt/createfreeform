@@ -128,6 +128,10 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		boolean orphan = false;
 		if (level().isLoaded(drivePos)) {
 			RouteDriveBlockEntity drive = drive();
+			if (drive != null && drive.isLeftover(this)) {
+				discard();
+				return;
+			}
 			orphan = drive == null || !drive.attach(this);
 		}
 		if (orphan && tickCount % 20 == 0 && canPlace()) {

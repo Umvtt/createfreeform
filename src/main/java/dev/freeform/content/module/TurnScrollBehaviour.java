@@ -35,6 +35,11 @@ public class TurnScrollBehaviour extends ScrollValueBehaviour {
 		return row % 2 == 0;
 	}
 
+	void flipDirection() {
+		row ^= 1;
+		blockEntity.notifyUpdate();
+	}
+
 	public TurnMode mode() {
 		return row < 2 ? TurnMode.ON_THE_WAY : TurnMode.ON_THE_SPOT;
 	}

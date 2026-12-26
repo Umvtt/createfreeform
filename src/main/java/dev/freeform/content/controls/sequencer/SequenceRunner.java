@@ -186,16 +186,16 @@ public class SequenceRunner {
 			blocked = true;
 			return false;
 		}
+		// Also if it is called: a call to where the build already rests stays open until it leaves.
+		if (route.isResting() && route.currentNode() == node)
+			return true;
 		if (route.isCalled(node)) {
 			callSent = true;
 			blocked = false;
 			timer = RETRY_TICKS;
 			return false;
 		}
-		if (route.isResting()) {
-			if (route.currentNode() == node)
-				return true;
-		} else if (callSent)
+		if (!route.isResting() && callSent)
 			return false;
 
 		// Not called yet, or someone cleared the call.
@@ -204,7 +204,7 @@ public class SequenceRunner {
 			return false;
 		}
 		callSent = route.call(node);
-		blocked = !callSent && route.currentNode() != node;
+		blocked = !callSent;
 		timer = RETRY_TICKS - 1;
 		return false;
 	}
