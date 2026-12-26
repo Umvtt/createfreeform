@@ -43,6 +43,13 @@ public class WaitModuleBlockEntity extends RouteModuleBlockEntity {
 		settings.waitTicks(ticks.getValue());
 	}
 
+	/** Like a clock: the seconds, or the minutes from one minute on. */
+	@Override
+	protected float handTarget() {
+		float seconds = ticks.getValue() / 20f;
+		return -6 * (seconds < 60 ? seconds : seconds / 60);
+	}
+
 	@Override
 	protected Component describe() {
 		return ControlsLang.component("module.wait.description", ticks.formatValue());

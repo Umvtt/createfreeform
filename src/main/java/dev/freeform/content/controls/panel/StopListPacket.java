@@ -9,6 +9,7 @@ import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 
 import dev.freeform.api.RouteHandle;
 import dev.freeform.content.controls.ControlsPackets;
+import dev.freeform.content.controls.RouteLinks;
 import io.netty.buffer.ByteBuf;
 import net.createmod.catnip.net.base.ClientboundPacketPayload;
 import net.minecraft.client.player.LocalPlayer;
@@ -38,9 +39,16 @@ public record StopListPacket(int entityId, BlockPos pos, List<StopSelection.Entr
 			.stream()
 			.limit(MAX_STOPS)
 			.map(stop -> new StopSelection.Entry(stop.node(),
-				StringUtils.left(stop.name(), StopSelection.Entry.MAX_NAME_LENGTH)))
+				StringUtils.left(stop.name(), StopSelection.Entry.MAX_NAME_LENGTH), lampOf(route, stop.node())))
 			.toList();
 		return new StopListPacket(entityId, pos, stops, headingOf(route), route.isHalted());
+	}
+
+	private static StopSelection.Lamp lampOf(RouteHandle route, int node) {
+		if (RouteLinks.restsAt(route, node))
+			return StopSelection.Lamp.HERE;
+		return route.targetNode() == node || route.pendingCalls()
+			.contains(node) ? StopSelection.Lamp.CALLED : StopSelection.Lamp.DARK;
 	}
 
 	/** Where the build is going, else where it will go next, else where it is. */

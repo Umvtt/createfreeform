@@ -4,6 +4,7 @@ import com.simibubi.create.AllSoundEvents;
 
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RunMode;
+import dev.freeform.client.controls.StopPanelScreen;
 import dev.freeform.content.controls.ControlsLang;
 import dev.freeform.content.controls.ControlsPackets;
 import dev.freeform.content.controls.RouteLinks;
@@ -19,10 +20,11 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * A press on a stop panel. Addressed like {@link StopListRequestPacket}.
  *
- * @param node the stop to go to, or {@link #TOGGLE_PAUSE}
+ * @param node the stop to go to, or {@link #TOGGLE_PAUSE} or {@link #CLEAR_CALLS}
  */
 public record StopPanelCommandPacket(int entityId, BlockPos pos, int node) implements ServerboundPacketPayload {
-	private static final int TOGGLE_PAUSE = -1;
+	public static final int TOGGLE_PAUSE = -1;
+	public static final int CLEAR_CALLS = -2;
 
 	public static final StreamCodec<ByteBuf, StopPanelCommandPacket> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.INT, StopPanelCommandPacket::entityId,
@@ -30,10 +32,10 @@ public record StopPanelCommandPacket(int entityId, BlockPos pos, int node) imple
 		ByteBufCodecs.INT, StopPanelCommandPacket::node,
 		StopPanelCommandPacket::new);
 
-	/** Client side. */
-	static void send(StopSelection selection, int entityId, BlockPos pos, boolean togglePause) {
-		if (togglePause)
-			CatnipServices.NETWORK.sendToServer(new StopPanelCommandPacket(entityId, pos, TOGGLE_PAUSE));
+	/** Client side. A click goes to the picked stop, a sneaking one opens the list. */
+	static void click(StopSelection selection, int entityId, BlockPos pos, boolean sneaking) {
+		if (sneaking)
+			CatnipServices.PLATFORM.executeOnClientOnly(() -> () -> StopPanelScreen.open(selection, entityId, pos));
 		else if (selection.getStopCount() > 0)
 			CatnipServices.NETWORK
 				.sendToServer(new StopPanelCommandPacket(entityId, pos, selection.getPickedNode()));
@@ -51,6 +53,8 @@ public record StopPanelCommandPacket(int entityId, BlockPos pos, int node) imple
 
 		if (node == TOGGLE_PAUSE)
 			route.setHalted(!route.isHalted());
+		else if (node == CLEAR_CALLS)
+			route.clearCalls();
 		else if (route.stops()
 			.stream()
 			.anyMatch(stop -> stop.node() == node)) {

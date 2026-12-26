@@ -333,7 +333,7 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 		public Vec3 getLocalOffset(LevelAccessor level, BlockPos pos, BlockState state) {
 			Direction outwards = CallButtonBlock.supportSide(state)
 				.getOpposite();
-			int height = state.getValue(CallButtonBlock.POWERED) ? CallButtonBlock.PRESSED_HEIGHT : CallButtonBlock.HEIGHT;
+			float height = state.getValue(CallButtonBlock.POWERED) ? CallButtonBlock.PRESSED_HEIGHT : CallButtonBlock.HEIGHT;
 			double fromCentre = (height - 0.5) / 16d - 0.5;
 			return new Vec3(0.5 + outwards.getStepX() * fromCentre, 0.5 + outwards.getStepY() * fromCentre,
 				0.5 + outwards.getStepZ() * fromCentre);

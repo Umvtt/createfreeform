@@ -69,8 +69,10 @@ public class StopPanelMovement implements MovementBehaviour {
 			.stream()
 			.min(Comparator.comparingDouble(stop -> stop.pos()
 				.distToCenterSqr(position)))
-			.ifPresent(stop -> context.blockEntityData.put(StopPanelBlockEntity.ROUTE_NODE,
-				NbtUtils.writeBlockPos(stop.pos())));
+			.ifPresent(stop -> {
+				context.blockEntityData.put(StopPanelBlockEntity.ROUTE_NODE, NbtUtils.writeBlockPos(stop.pos()));
+				context.blockEntityData.remove(StopPanelBlockEntity.SAVED_AT);
+			});
 	}
 
 	@Override

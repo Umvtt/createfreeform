@@ -2,15 +2,17 @@ package dev.freeform.client.controls;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
-import com.simibubi.create.foundation.gui.AllGuiTextures;
 import com.simibubi.create.foundation.gui.AllIcons;
 import com.simibubi.create.foundation.gui.widget.IconButton;
 import com.simibubi.create.foundation.gui.widget.ScrollInput;
 import com.simibubi.create.foundation.gui.widget.SelectionScrollInput;
 
 import dev.freeform.api.RouteStop;
+import dev.freeform.client.render.FreeformGuiTextures;
+import dev.freeform.client.render.FreeformGuiTextures.Icon;
 import dev.freeform.content.controls.ControlsLang;
 import dev.freeform.content.controls.FreeformControls;
 import dev.freeform.content.controls.sequencer.ConfigureRouteSequencerPacket;
@@ -20,41 +22,57 @@ import dev.freeform.content.controls.sequencer.StartMode;
 import dev.freeform.content.controls.sequencer.StepType;
 import net.createmod.catnip.gui.AbstractSimiScreen;
 import net.createmod.catnip.gui.element.GuiGameElement;
+import net.createmod.catnip.gui.element.ScreenElement;
 import net.createmod.catnip.platform.CatnipServices;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 
-/** Follows Create's sequenced gearshift screen, with more steps than fit on one page. */
+/** The list of steps. The buttons below work on the selected step; a click on a number selects one. */
 public class RouteSequencerScreen extends AbstractSimiScreen {
-	private static final AllGuiTextures BACKGROUND = AllGuiTextures.SEQUENCER;
+	private static final FreeformGuiTextures BACKGROUND = FreeformGuiTextures.ROUTE_SEQUENCER;
 	private static final int ROWS = 5;
 	private static final int ROW_HEIGHT = 22;
-	private static final int TEXT_COLOR = 0xFFFFEE;
+	private static final int FOOTER_Y = 137;
+	private static final int TEXT = FreeformGuiTextures.TEXT;
 	private static final int MISSING_COLOR = 0xFF9C8C;
+	/** END is not shown: the list just stops. */
+	private static final List<StepType> TYPES = Arrays.stream(StepType.values())
+		.filter(type -> type != StepType.END)
+		.toList();
 
 	private final RouteSequencerBlockEntity be;
 
 	private final List<SequenceStep> stepsBefore;
 	private final StartMode startModeBefore;
-	/** A copy. The block only changes when the server gets the packet. */
+	/** A copy without the END. The block only changes when the server gets the packet. */
 	private final List<SequenceStep> steps;
 	private StartMode startMode;
 
 	/** Index of the step in the top row. */
 	private int firstStep;
+	private int selected;
 	private final ScrollInput[] typeInputs = new ScrollInput[ROWS];
 	private final ScrollInput[] valueInputs = new ScrollInput[ROWS];
-	private IconButton pageUp;
-	private IconButton pageDown;
+	private IconButton add;
+	private IconButton remove;
+	private IconButton up;
+	private IconButton down;
 
 	public RouteSequencerScreen(RouteSequencerBlockEntity be) {
 		super(FreeformControls.ROUTE_SEQUENCER.get()
 			.getName());
 		this.be = be;
-		stepsBefore = be.getSteps();
+		stepsBefore = be.getSteps()
+			.stream()
+			.filter(step -> step.type() != StepType.END)
+			.toList();
 		startModeBefore = be.getStartMode();
 		steps = new ArrayList<>(stepsBefore);
 		startMode = startModeBefore;
+		selected = steps.size() - 1;
 	}
 
 	@Override
@@ -67,17 +85,12 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 		Arrays.fill(typeInputs, null);
 		Arrays.fill(valueInputs, null);
 
-		int footerY = guiTop + BACKGROUND.getHeight() - 24;
-		pageUp = new IconButton(guiLeft + 8, footerY, AllIcons.I_PRIORITY_HIGH);
-		pageUp.withCallback(() -> turnPage(-ROWS));
-		pageUp.setToolTip(ControlsLang.component("gui.sequencer.page_up"));
-		addRenderableWidget(pageUp);
-		pageDown = new IconButton(guiLeft + 28, footerY, AllIcons.I_PRIORITY_LOW);
-		pageDown.withCallback(() -> turnPage(ROWS));
-		pageDown.setToolTip(ControlsLang.component("gui.sequencer.page_down"));
-		addRenderableWidget(pageDown);
+		add = button(10, Icon.ADD_STEP, "add", this::addStep);
+		remove = button(30, Icon.REMOVE_STEP, "remove", this::removeStep);
+		up = button(50, Icon.MOVE_UP, "up", () -> moveStep(-1));
+		down = button(70, Icon.MOVE_DOWN, "down", () -> moveStep(1));
 
-		addRenderableWidget(new SelectionScrollInput(guiLeft + 50, footerY, 80, 18)
+		addRenderableWidget(new SelectionScrollInput(guiLeft + 94, guiTop + FOOTER_Y, 92, 18)
 			.forOptions(Arrays.stream(StartMode.values())
 				.map(mode -> ControlsLang.component("gui.sequencer.start." + mode.id() + ".long"))
 				.toList())
@@ -85,45 +98,94 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 			.titled(ControlsLang.component("gui.sequencer.start"))
 			.setState(startMode.ordinal()));
 
-		IconButton confirm =
-			new IconButton(guiLeft + BACKGROUND.getWidth() - 33, footerY, AllIcons.I_CONFIRM);
+		IconButton confirm = new IconButton(guiLeft + 195, guiTop + FOOTER_Y, AllIcons.I_CONFIRM);
 		confirm.withCallback(this::onClose);
 		addRenderableWidget(confirm);
 
 		initRows();
 	}
 
-	private void turnPage(int by) {
-		firstStep = Math.max(0, Math.min(steps.size() - ROWS, firstStep + by));
+	private IconButton button(int x, ScreenElement icon, String key, Runnable action) {
+		IconButton button = new IconButton(guiLeft + x, guiTop + FOOTER_Y, icon);
+		button.withCallback(action);
+		button.setToolTip(ControlsLang.component("gui.sequencer." + key));
+		return addRenderableWidget(button);
+	}
+
+	// Editing
+
+	private boolean isFull() {
+		return steps.size() >= SequenceStep.MAX_STEPS;
+	}
+
+	/** Adds a step after the selected one. */
+	private void addStep() {
+		if (isFull())
+			return;
+		List<RouteStop> stops = be.getStops();
+		steps.add(selected + 1,
+			stops.isEmpty() ? SequenceStep.of(StepType.WAIT) : SequenceStep.goTo(stops.get(0), stops, be.getBlockPos()));
+		select(selected + 1);
+	}
+
+	private void removeStep() {
+		if (selected == -1)
+			return;
+		steps.remove(selected);
+		select(selected == 0 && !steps.isEmpty() ? 0 : selected - 1);
+	}
+
+	private void moveStep(int by) {
+		int to = selected + by;
+		if (selected == -1 || to < 0 || to >= steps.size())
+			return;
+		Collections.swap(steps, selected, to);
+		select(to);
+	}
+
+	/** Also scrolls to it. */
+	private void select(int index) {
+		selected = index;
+		scrollTo(Mth.clamp(firstStep, index - ROWS + 1, Math.max(0, index)));
+	}
+
+	/** One row more than there are steps, for "Add step". */
+	private int rowCount() {
+		return steps.size() + (isFull() ? 0 : 1);
+	}
+
+	private void scrollTo(int index) {
+		firstStep = Mth.clamp(index, 0, Math.max(0, rowCount() - ROWS));
 		initRows();
 	}
+
+	// Rows
 
 	private void initRows() {
 		for (int row = 0; row < ROWS; row++)
 			initRow(row);
-		updatePageButtons();
+		add.active = !isFull();
+		remove.active = selected != -1;
+		up.active = selected > 0;
+		down.active = selected != -1 && selected < steps.size() - 1;
 	}
 
-	private void updatePageButtons() {
-		pageUp.visible = pageDown.visible = firstStep > 0 || steps.size() > ROWS;
-		pageUp.active = firstStep > 0;
-		pageDown.active = firstStep + ROWS < steps.size();
+	private int rowY(int row) {
+		return guiTop + 18 + ROW_HEIGHT * row;
 	}
 
 	private void initRow(int row) {
 		removeInput(typeInputs, row);
 		int index = firstStep + row;
 		if (index < steps.size())
-			typeInputs[row] = addRenderableWidget(
-				new SelectionScrollInput(guiLeft + 30, guiTop + 20 + ROW_HEIGHT * row, 50, 18)
-					.forOptions(Arrays.stream(StepType.values())
-						.map(type -> ControlsLang.component("gui.sequencer.step." + type.id() + ".long"))
-						.toList())
-					.calling(state -> changeType(row, StepType.values()[state]))
-					.titled(ControlsLang.component("gui.sequencer.step"))
-					.setState(steps.get(index)
-						.type()
-						.ordinal()));
+			typeInputs[row] = addRenderableWidget(new SelectionScrollInput(guiLeft + 33, rowY(row) + 2, 72, 18)
+				.forOptions(TYPES.stream()
+					.map(type -> ControlsLang.component("gui.sequencer.step." + type.id() + ".long"))
+					.toList())
+				.calling(state -> changeType(row, TYPES.get(state)))
+				.titled(ControlsLang.component("gui.sequencer.step"))
+				.setState(TYPES.indexOf(steps.get(index)
+					.type())));
 		initValue(row);
 	}
 
@@ -133,17 +195,23 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 		if (index >= steps.size())
 			return;
 		SequenceStep step = steps.get(index);
-		int x = guiLeft + 88;
-		int y = guiTop + 20 + ROW_HEIGHT * row;
+		int x = guiLeft + 108;
+		int y = rowY(row) + 2;
 		if (step.type() == StepType.GO_TO)
 			valueInputs[row] = addRenderableWidget(stopInput(index, step, x, y));
 		else if (step.type().hasValue)
 			valueInputs[row] = addRenderableWidget(valueInput(index, step, x, y));
 	}
 
+	private void removeInput(ScrollInput[] inputs, int row) {
+		if (inputs[row] != null)
+			removeWidget(inputs[row]);
+		inputs[row] = null;
+	}
+
 	private ScrollInput valueInput(int index, SequenceStep step, int x, int y) {
 		StepType type = step.type();
-		ScrollInput input = new ScrollInput(x, y, 28, 18).withRange(type.minValue, type.maxValue + 1)
+		ScrollInput input = new ScrollInput(x, y, 94, 18).withRange(type.minValue, type.maxValue + 1)
 			.withShiftStep(type.shiftStep)
 			.withStepFunction(context -> type.scrollStep(context.currentValue, context.forward, context.shift))
 			.calling(state -> steps.set(index, step.withValue(state)))
@@ -167,9 +235,9 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 				.isEmpty() ? missingStop(stops)
 					: ControlsLang.component("gui.sequencer.stop_gone", step.stopName()));
 
-		ScrollInput input = new SelectionScrollInput(x, y, 58, 18).forOptions(options)
+		ScrollInput input = new SelectionScrollInput(x, y, 94, 18).forOptions(options)
 			.calling(state -> steps.set(index,
-				state < stops.size() ? SequenceStep.goTo(stops.get(state), be.getBlockPos()) : step))
+				state < stops.size() ? SequenceStep.goTo(stops.get(state), stops, be.getBlockPos()) : step))
 			.titled(ControlsLang.component("gui.sequencer.step.go_to.value"))
 			.setState(current == null ? stops.size() : stops.indexOf(current));
 		if (stops.isEmpty())
@@ -181,107 +249,125 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 		return ControlsLang.component(stops.isEmpty() ? "gui.sequencer.no_stops" : "gui.sequencer.pick_stop");
 	}
 
-	private void removeInput(ScrollInput[] inputs, int row) {
-		if (inputs[row] != null)
-			removeWidget(inputs[row]);
-		inputs[row] = null;
-	}
-
 	/** Leaves the scrolled widget itself alone. */
 	private void changeType(int row, StepType type) {
-		int index = firstStep + row;
 		List<RouteStop> stops = be.getStops();
-		steps.set(index, type == StepType.GO_TO && !stops.isEmpty() ? SequenceStep.goTo(stops.get(0), be.getBlockPos())
-			: SequenceStep.of(type));
+		steps.set(firstStep + row,
+			type == StepType.GO_TO && !stops.isEmpty() ? SequenceStep.goTo(stops.get(0), stops, be.getBlockPos())
+				: SequenceStep.of(type));
 		initValue(row);
-
-		if (type == StepType.END)
-			steps.subList(index + 1, steps.size())
-				.clear();
-		else if (index + 1 == steps.size() && steps.size() < SequenceStep.MAX_STEPS)
-			steps.add(SequenceStep.of(StepType.END));
-		else
-			return;
-		for (int below = row + 1; below < ROWS; below++)
-			initRow(below);
-		updatePageButtons();
 	}
+
+	// Mouse
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		double x = mouseX - guiLeft;
+		double y = mouseY - guiTop - 18;
+		if (x < 7 || x >= 202 || y < 0 || y >= ROWS * ROW_HEIGHT)
+			return super.mouseClicked(mouseX, mouseY, button);
+		int index = firstStep + (int) (y / ROW_HEIGHT);
+		if (index == steps.size() && !isFull() && x < 105) {
+			playClick();
+			selected = steps.size() - 1;
+			addStep();
+			return true;
+		}
+		if (index < steps.size() && index != selected) {
+			playClick();
+			select(index);
+			return true;
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	private void playClick() {
+		minecraft.getSoundManager()
+			.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+	}
+
+	/** Over a field it changes the field, anywhere else it scrolls the list. */
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (getChildAt(mouseX, mouseY).isPresent())
+			return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		scrollTo(firstStep - (int) Math.signum(scrollY));
+		return true;
+	}
+
+	// Drawing
 
 	@Override
 	protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
 		BACKGROUND.render(graphics, guiLeft, guiTop);
 		for (int row = 0; row < ROWS; row++)
 			renderRow(graphics, row);
+		if (rowCount() > ROWS)
+			FreeformGuiTextures.ROUTE_SEQUENCER_THUMB.render(graphics, guiLeft + 208,
+				guiTop + 21 + 87 * firstStep / (rowCount() - ROWS));
 		renderStartMode(graphics);
 
-		graphics.drawString(font, title, guiLeft + (BACKGROUND.getWidth() - 8) / 2 - font.width(title) / 2, guiTop + 4,
-			0x592424, false);
+		graphics.drawString(font, title, guiLeft + 110 - font.width(title) / 2, guiTop + 4,
+			FreeformGuiTextures.TITLE_BRASS, false);
 		GuiGameElement.of(FreeformControls.ROUTE_SEQUENCER.asStack())
-			.<GuiGameElement.GuiRenderBuilder>at(guiLeft + BACKGROUND.getWidth() + 6,
-				guiTop + BACKGROUND.getHeight() - 56, 100)
+			.<GuiGameElement.GuiRenderBuilder>at(guiLeft + windowWidth + 6, guiTop + windowHeight - 56, 100)
 			.scale(5)
 			.render(graphics);
 	}
 
 	private void renderRow(GuiGraphics graphics, int row) {
 		int index = firstStep + row;
-		int y = guiTop + 16 + ROW_HEIGHT * row;
-		if (index >= steps.size()) {
-			AllGuiTextures.SEQUENCER_EMPTY.render(graphics, guiLeft, y);
-			return;
+		int y = rowY(row);
+		if (index == steps.size() && !isFull()) {
+			FreeformGuiTextures.ROUTE_SEQUENCER_ADD.render(graphics, guiLeft, y);
+			graphics.drawString(font, ControlsLang.component("gui.sequencer.add_step"), guiLeft + 39, y + 7, 0xE3B562);
 		}
+		if (index >= steps.size())
+			return;
 
 		SequenceStep step = steps.get(index);
 		StepType type = step.type();
-		AllGuiTextures texture = switch (type) {
-		case GO_TO -> AllGuiTextures.SEQUENCER_INSTRUCTION;
-		case WAIT, REPEAT -> AllGuiTextures.SEQUENCER_DELAY;
-		case AWAIT_REDSTONE -> AllGuiTextures.SEQUENCER_AWAIT;
-		case NEXT_STOP, PREVIOUS_STOP, END -> AllGuiTextures.SEQUENCER_END;
-		};
-		texture.render(graphics, guiLeft, y);
-		// Create has no row with one or two cells and an arrow, so put the arrow over the other symbol.
-		if (type == StepType.NEXT_STOP || type == StepType.PREVIOUS_STOP || type == StepType.REPEAT) {
-			AllGuiTextures arrow = AllGuiTextures.SEQUENCER_INSTRUCTION;
-			graphics.blit(arrow.getLocation(), guiLeft + 12, y, arrow.getStartX() + 12, arrow.getStartY(), 8,
-				arrow.getHeight());
+		boolean hasField = type == StepType.GO_TO || type.hasValue;
+		(hasField ? FreeformGuiTextures.ROUTE_SEQUENCER_STEP : FreeformGuiTextures.ROUTE_SEQUENCER_STEP_NO_VALUE)
+			.render(graphics, guiLeft, y);
+
+		int numberColor = 0xFFE98B;
+		// The running step only means something as long as the list is the one that runs
+		if (index == be.getCurrentStep() - 1 && steps.equals(stepsBefore)) {
+			FreeformGuiTextures.ROUTE_SEQUENCER_RUNNING.render(graphics, guiLeft, y);
+			numberColor = 0x5A2F22;
+		} else if (index == selected) {
+			FreeformGuiTextures.ROUTE_SEQUENCER_SELECTED.render(graphics, guiLeft + 7, y + 3);
+			numberColor = 0xFFFFFF;
 		}
+		String number = String.valueOf(index + 1);
+		graphics.drawString(font, number, guiLeft + 16 - font.width(number) / 2, y + 7, numberColor, false);
 
-		int textY = y + 9;
-		graphics.drawString(font, ControlsLang.component("gui.sequencer.step." + type.id()), guiLeft + 36, textY,
-			TEXT_COLOR);
-		graphics.drawString(font, String.valueOf(index + 1), guiLeft + 149, textY, 0x9C8468, false);
-
+		graphics.drawString(font, ScreenText.fit(font, ControlsLang.component("gui.sequencer.step." + type.id())
+			.getString(), 62), guiLeft + 39, y + 7, TEXT);
 		if (type == StepType.GO_TO) {
 			RouteStop stop = step.findStop(be.getStops(), be.getBlockPos());
 			String name = stop != null ? stop.name()
 				: step.stopName()
 					.isEmpty() ? missingStop(be.getStops()).getString() : step.stopName();
-			graphics.drawString(font, fit(name, 52), guiLeft + 92, textY, stop != null ? TEXT_COLOR : MISSING_COLOR);
-		} else if (type.hasValue) {
-			String text = type.formatValue(step.value());
-			graphics.drawString(font, text, guiLeft + 102 - font.width(text) / 2, textY, TEXT_COLOR);
-		}
+			graphics.drawString(font, ScreenText.fit(font, name, 84), guiLeft + 114, y + 7,
+				stop != null ? TEXT : MISSING_COLOR);
+		} else if (hasField)
+			graphics.drawString(font, type.formatValue(step.value()), guiLeft + 114, y + 7, TEXT);
 	}
 
-	/** A cell like those of the rows. */
+	/** A field like those of the rows, in the free part of the footer. */
 	private void renderStartMode(GuiGraphics graphics) {
-		int left = guiLeft + 50;
-		int top = guiTop + BACKGROUND.getHeight() - 24;
-		int right = left + 80;
+		int left = guiLeft + 94;
+		int top = guiTop + FOOTER_Y;
+		int right = left + 92;
 		int bottom = top + 18;
 		graphics.fill(left, top, right, bottom, 0xFFFFFFFF);
 		graphics.fill(left, top, right - 1, bottom - 1, 0xFF373737);
 		graphics.fill(left + 1, top + 1, right - 1, bottom - 1, 0xFF8B8B8B);
-		String text = fit(ControlsLang.component("gui.sequencer.start." + startMode.id())
-			.getString(), 74);
-		graphics.drawString(font, text, left + 4, top + 5, TEXT_COLOR);
-	}
-
-	private String fit(String text, int width) {
-		if (font.width(text) <= width)
-			return text;
-		return font.plainSubstrByWidth(text, width - font.width("...")) + "...";
+		String text = ScreenText.fit(font, ControlsLang.component("gui.sequencer.start." + startMode.id())
+			.getString(), 84);
+		graphics.drawString(font, text, left + 5, top + 5, TEXT);
 	}
 
 	@Override

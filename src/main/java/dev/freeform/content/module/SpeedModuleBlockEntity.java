@@ -42,6 +42,13 @@ public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
 		return node.nextNode() == null ? "last_point" : null;
 	}
 
+	/** 0 is normal, +120 the slowest, -120 the fastest. */
+	@Override
+	protected float handTarget() {
+		int tenths = speed.getValue();
+		return tenths <= 10 ? 120 * (10 - tenths) / 9f : -120 * (tenths - 10) / 30f;
+	}
+
 	@Override
 	protected Component describe() {
 		return ControlsLang.component("module.speed.description", speed.formatValue());

@@ -96,6 +96,9 @@ public class SequenceRunner {
 				stop();
 				running = true;
 			}
+			// Back at the top: go on in the next tick
+			if (step == 0)
+				return;
 		}
 	}
 

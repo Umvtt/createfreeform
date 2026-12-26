@@ -333,6 +333,19 @@ class SequenceRunnerTest {
 		assertEquals(-1, runner.currentStep());
 	}
 
+	/** Every change of the step is sent to all players nearby. */
+	@Test
+	void standingAtTheStopDoesNotFlickerThroughTheSteps() {
+		route.nodes.put(0, route.current);
+		runner.setProgram(List.of(step(StepType.GO_TO), step(StepType.REPEAT, 0), step(StepType.END)), StartMode.ALWAYS);
+		tick();
+		int shown = runner.currentStep();
+		for (int i = 0; i < 10; i++) {
+			tick();
+			assertEquals(shown, runner.currentStep());
+		}
+	}
+
 	@Test
 	void savedStateGoesOnWhereItWas() {
 		List<Step> program = List.of(step(StepType.WAIT, 10), step(StepType.NEXT_STOP), step(StepType.REPEAT, 2),

@@ -9,6 +9,7 @@ import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteNode;
 import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RouteStop;
+import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.content.module.StopModuleBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -68,6 +69,21 @@ public class RouteLinks {
 			}
 		}
 		return best;
+	}
+
+	/** True if this node surely belongs to no route. False if the start of its line is not loaded. */
+	public static boolean hasNoDrive(Level level, BlockPos nodePos) {
+		BlockPos pos = nodePos;
+		for (int i = 0; i < 256 && pos != null; i++) {
+			if (!level.isLoaded(pos))
+				return false;
+			if (!(level.getBlockEntity(pos) instanceof RouteNode node))
+				return true;
+			if (node instanceof RouteDriveBlockEntity)
+				return false;
+			pos = node.previousNode();
+		}
+		return true;
 	}
 
 	/** The stop at a node, or null if that node is not a stop on this route. */

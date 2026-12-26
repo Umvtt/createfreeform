@@ -28,15 +28,14 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** A plate stuck to one side of a route node. FACING points away from the node. */
+/** A small housing stuck to one side of a route node. FACING points away from the node. */
 public abstract class RouteModuleBlock<T extends RouteModuleBlockEntity> extends DirectionalBlock
 	implements IBE<T>, IWrenchable {
 
-	public static final int THICKNESS = 5;
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
 	private static final VoxelShaper SHAPE =
-		VoxelShaper.forDirectional(Block.box(2, 0, 2, 14, THICKNESS, 14), Direction.UP);
+		VoxelShaper.forDirectional(Block.box(1, 0, 1, 15, 12, 15), Direction.UP);
 
 	protected RouteModuleBlock(Properties properties) {
 		super(properties);

@@ -28,6 +28,8 @@ import net.minecraft.world.phys.Vec3;
 /** Remembers its route by the world position of one node, because the panel moves and the route does not. */
 public class StopPanelBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
 	static final String ROUTE_NODE = "RouteNode";
+	/** Where the panel stood when it was saved. Left out when a build sets it down, because then the node is right. */
+	static final String SAVED_AT = "SavedAt";
 	private static final int SEARCH_RANGE = 16;
 
 	/** Right after placing this may still be a module on the node. */
@@ -121,7 +123,7 @@ public class StopPanelBlockEntity extends SmartBlockEntity implements IHaveGoggl
 		ControlsLang.translate("stop_panel.linked")
 			.style(ChatFormatting.GREEN)
 			.forGoggles(tooltip, 1);
-		for (String key : List.of("how_to_pick", "how_to_go", "how_to_pause"))
+		for (String key : List.of("how_to_pick", "how_to_go", "how_to_open"))
 			ControlsLang.translate("stop_panel." + key)
 				.style(ChatFormatting.GRAY)
 				.forGoggles(tooltip, 1);
@@ -131,8 +133,10 @@ public class StopPanelBlockEntity extends SmartBlockEntity implements IHaveGoggl
 	@Override
 	protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
 		super.write(tag, registries, clientPacket);
-		if (routeNode != null)
+		if (routeNode != null) {
 			tag.put(ROUTE_NODE, NbtUtils.writeBlockPos(routeNode));
+			tag.put(SAVED_AT, NbtUtils.writeBlockPos(worldPosition));
+		}
 		if (clientPacket)
 			tag.putBoolean("Linked", linked);
 	}
@@ -146,6 +150,11 @@ public class StopPanelBlockEntity extends SmartBlockEntity implements IHaveGoggl
 		else
 			routeNode = NbtUtils.readBlockPos(tag, ROUTE_NODE)
 				.orElse(null);
+		// A copy somewhere else, for example from a schematic, must not steer the original's route
+		if (NbtUtils.readBlockPos(tag, SAVED_AT)
+			.filter(at -> !at.equals(worldPosition))
+			.isPresent())
+			routeNode = null;
 		if (clientPacket)
 			linked = tag.getBoolean("Linked");
 	}

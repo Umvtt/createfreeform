@@ -30,10 +30,11 @@ import net.minecraft.world.phys.Vec3;
 public class StopPanelRenderer extends SmartBlockEntityRenderer<StopPanelBlockEntity> {
 	private static final double VIEW_DISTANCE = 16;
 
-	// In pixels, as seen from the front
-	private static final float TEXT_WIDTH = 12;
-	private static final float TEXT_CENTRE = 11;
-	private static final float SURFACE = 3.15f;
+	// The screen in pixels, seen from the front: its size, its centre and how far it leans back
+	private static final float SCREEN_WIDTH = 9.5f;
+	private static final float CENTRE_Y = 11.31f;
+	private static final float CENTRE_Z = 16 - 8.96f;
+	private static final float LEAN = 22.5f;
 
 	public StopPanelRenderer(Context context) {
 		super(context);
@@ -84,12 +85,15 @@ public class StopPanelRenderer extends SmartBlockEntityRenderer<StopPanelBlockEn
 		ms.pushPose();
 		TransformStack.of(ms)
 			.rotateCentered(AngleHelper.rad(AngleHelper.horizontalAngle(state.getValue(StopPanelBlock.FACING))),
-				Direction.UP);
+				Direction.UP)
+			.translate(.5f, CENTRE_Y / 16, CENTRE_Z / 16)
+			.rotateXDegrees(-LEAN)
+			.translate(0, 0, .1f / 16);
 		if (hint.isEmpty())
-			drawLine(text, TEXT_CENTRE, 4, bright, shadow, ms, buffer);
+			drawLine(text, 0, 3, bright, shadow, ms, buffer);
 		else {
-			drawLine(text, TEXT_CENTRE + 1, 4, bright, shadow, ms, buffer);
-			drawLine(hint, TEXT_CENTRE - 2, 2, bright, shadow, ms, buffer);
+			drawLine(text, .8f, 3, bright, shadow, ms, buffer);
+			drawLine(hint, -1.6f, 1.5f, bright, shadow, ms, buffer);
 		}
 		ms.popPose();
 	}
@@ -104,16 +108,16 @@ public class StopPanelRenderer extends SmartBlockEntityRenderer<StopPanelBlockEn
 		return more && less ? "\u25B2 \u25BC" : more ? "\u25B2" : less ? "\u25BC" : "";
 	}
 
-	/** One centred line, made smaller if it is too wide. The front looks south here. */
-	private static void drawLine(String text, float centreY, float height, int bright, int shadow, PoseStack ms,
+	/** One centred line, made smaller if it is too wide. {@code y} is its height above the middle of the screen. */
+	private static void drawLine(String text, float y, float height, int bright, int shadow, PoseStack ms,
 		MultiBufferSource buffer) {
 		Font font = Minecraft.getInstance().font;
 		int width = Math.max(1, font.width(text));
-		float scale = Math.min(TEXT_WIDTH / width, height / font.lineHeight) / 16f;
+		float scale = Math.min(SCREEN_WIDTH / width, height / font.lineHeight) / 16f;
 		float shadowOffset = .5f;
 
 		ms.pushPose();
-		ms.translate(.5f, centreY / 16f, SURFACE / 16f);
+		ms.translate(0, y / 16f, 0);
 		ms.scale(scale, -scale, scale);
 		ms.translate(-width / 2f, -font.lineHeight / 2f, 0);
 		NixieTubeRenderer.drawInWorldString(ms, buffer, text, bright);

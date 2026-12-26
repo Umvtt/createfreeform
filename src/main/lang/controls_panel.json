@@ -9,5 +9,9 @@
   "freeform.stop_panel.how_to_link": "Place it within 16 blocks of a route, or click a stop with it first",
   "freeform.stop_panel.how_to_pick": "Scroll on it to pick a stop",
   "freeform.stop_panel.how_to_go": "Click to go there",
-  "freeform.stop_panel.how_to_pause": "Sneak and click to pause or go on"
+  "freeform.stop_panel.how_to_open": "Sneak and click for the list of all stops",
+
+  "freeform.gui.stop_panel.clear_calls": "Forget all calls",
+  "freeform.gui.stop_panel.pause": "Pause",
+  "freeform.gui.stop_panel.go_on": "Go on"
 }

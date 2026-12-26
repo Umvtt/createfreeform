@@ -11,6 +11,8 @@ import dev.freeform.api.NodeModule;
 import dev.freeform.api.NodeSettings;
 import dev.freeform.api.RouteNode;
 import dev.freeform.content.controls.ControlsLang;
+import net.createmod.catnip.animation.LerpedFloat;
+import net.createmod.catnip.animation.LerpedFloat.Chaser;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +22,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Base of all modules. Subclasses add a scroll box, their effect on the node, and a line for the goggles. */
 public abstract class RouteModuleBlockEntity extends SmartBlockEntity implements NodeModule, IHaveGoggleInformation {
+
+	/** Client side: the hand or slider on top, in degrees or pixels. */
+	private final LerpedFloat hand = LerpedFloat.linear();
+	private boolean handSet;
 
 	protected RouteModuleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -47,6 +53,28 @@ public abstract class RouteModuleBlockEntity extends SmartBlockEntity implements
 	@Nullable
 	protected String uselessBecause(RouteNode node) {
 		return null;
+	}
+
+	/** Where the hand or slider should be for the present setting. */
+	protected float handTarget() {
+		return 0;
+	}
+
+	public float hand(float partialTicks) {
+		return hand.getValue(partialTicks);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level == null || !level.isClientSide)
+			return;
+		if (!handSet) {
+			hand.startWithValue(handTarget());
+			handSet = true;
+		}
+		hand.chase(handTarget(), .3f, Chaser.EXP);
+		hand.tickChaser();
 	}
 
 	protected Direction side() {

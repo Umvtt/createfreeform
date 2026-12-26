@@ -33,11 +33,14 @@ public class StopModuleBlockEntity extends VisitedModuleBlockEntity implements I
 		return name;
 	}
 
-	public void setName(String newName) {
-		String clean = StringUtil.filterText(newName)
+	private static String clean(String text) {
+		String clean = StringUtil.filterText(text)
 			.strip();
-		if (clean.length() > MAX_NAME_LENGTH)
-			clean = clean.substring(0, MAX_NAME_LENGTH);
+		return clean.length() > MAX_NAME_LENGTH ? clean.substring(0, MAX_NAME_LENGTH) : clean;
+	}
+
+	public void setName(String newName) {
+		String clean = clean(newName);
 		if (clean.equals(name))
 			return;
 		name = clean;
@@ -86,6 +89,6 @@ public class StopModuleBlockEntity extends VisitedModuleBlockEntity implements I
 	@Override
 	protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
 		super.read(tag, registries, clientPacket);
-		name = tag.getString("StopName");
+		name = clean(tag.getString("StopName"));
 	}
 }
