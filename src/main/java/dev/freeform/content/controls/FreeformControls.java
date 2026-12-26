@@ -11,6 +11,8 @@ import com.tterrag.registrate.util.entry.BlockEntityEntry;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.nullness.NonNullFunction;
 
+import dev.freeform.client.controls.RouteModuleRenderer;
+import dev.freeform.client.controls.RouteSequencerRenderer;
 import dev.freeform.client.controls.StopPanelRenderer;
 import dev.freeform.client.controls.StopPanelScrollHandler;
 import dev.freeform.content.controls.button.CallButtonBlock;
@@ -86,18 +88,22 @@ public class FreeformControls {
 	public static final BlockEntityEntry<TurnModuleBlockEntity> TURN_MODULE_BE =
 		REGISTRATE.blockEntity("turn_module", TurnModuleBlockEntity::new)
 			.validBlocks(TURN_MODULE)
+			.renderer(() -> RouteModuleRenderer::new)
 			.register();
 	public static final BlockEntityEntry<WaitModuleBlockEntity> WAIT_MODULE_BE =
 		REGISTRATE.blockEntity("wait_module", WaitModuleBlockEntity::new)
 			.validBlocks(WAIT_MODULE)
+			.renderer(() -> RouteModuleRenderer::new)
 			.register();
 	public static final BlockEntityEntry<SpeedModuleBlockEntity> SPEED_MODULE_BE =
 		REGISTRATE.blockEntity("speed_module", SpeedModuleBlockEntity::new)
 			.validBlocks(SPEED_MODULE)
+			.renderer(() -> RouteModuleRenderer::new)
 			.register();
 	public static final BlockEntityEntry<CurveModuleBlockEntity> CURVE_MODULE_BE =
 		REGISTRATE.blockEntity("curve_module", CurveModuleBlockEntity::new)
 			.validBlocks(CURVE_MODULE)
+			.renderer(() -> RouteModuleRenderer::new)
 			.register();
 	public static final BlockEntityEntry<StopModuleBlockEntity> STOP_MODULE_BE =
 		REGISTRATE.blockEntity("stop_module", StopModuleBlockEntity::new)
@@ -119,6 +125,7 @@ public class FreeformControls {
 	public static final BlockEntityEntry<RouteSequencerBlockEntity> ROUTE_SEQUENCER_BE =
 		REGISTRATE.blockEntity("route_sequencer", RouteSequencerBlockEntity::new)
 			.validBlocks(ROUTE_SEQUENCER)
+			.renderer(() -> RouteSequencerRenderer::new)
 			.register();
 
 	private static <T extends RouteModuleBlock<?>> BlockEntry<T> module(String name,

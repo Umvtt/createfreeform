@@ -121,7 +121,7 @@ public class StopPanelBlockEntity extends SmartBlockEntity implements IHaveGoggl
 		ControlsLang.translate("stop_panel.linked")
 			.style(ChatFormatting.GREEN)
 			.forGoggles(tooltip, 1);
-		for (String key : List.of("how_to_pick", "how_to_go", "how_to_pause"))
+		for (String key : List.of("how_to_pick", "how_to_go", "how_to_open"))
 			ControlsLang.translate("stop_panel." + key)
 				.style(ChatFormatting.GRAY)
 				.forGoggles(tooltip, 1);

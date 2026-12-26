@@ -24,12 +24,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** A flat panel for inside the cabin. FACING is the side its front looks to. */
+/** A small desk for inside the cabin. FACING is the side its front looks to. */
 public class StopPanelBlock extends HorizontalDirectionalBlock implements IBE<StopPanelBlockEntity>, IWrenchable {
 	public static final MapCodec<StopPanelBlock> CODEC = simpleCodec(StopPanelBlock::new);
 
 	private static final VoxelShaper SHAPE =
-		VoxelShaper.forHorizontal(Block.box(1, 1, 13, 15, 15, 16), Direction.NORTH);
+		VoxelShaper.forHorizontal(Block.box(1, 0, 4, 15, 16, 14), Direction.NORTH);
 
 	public StopPanelBlock(Properties properties) {
 		super(properties);
@@ -62,7 +62,7 @@ public class StopPanelBlock extends HorizontalDirectionalBlock implements IBE<St
 		if (AllItems.WRENCH.isIn(player.getMainHandItem()))
 			return InteractionResult.PASS;
 		if (level.isClientSide)
-			withBlockEntityDo(level, pos, be -> StopPanelCommandPacket.send(be.getSelection(),
+			withBlockEntityDo(level, pos, be -> StopPanelCommandPacket.click(be.getSelection(),
 				StopListRequestPacket.NO_ENTITY, pos, player.isShiftKeyDown()));
 		return InteractionResult.sidedSuccess(level.isClientSide);
 	}

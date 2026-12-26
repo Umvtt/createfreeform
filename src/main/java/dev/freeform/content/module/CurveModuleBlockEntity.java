@@ -46,6 +46,12 @@ public class CurveModuleBlockEntity extends RouteModuleBlockEntity {
 			.isExact() ? "exact_point" : null;
 	}
 
+	/** From -2 pixels for the largest radius to 2 for the smallest. */
+	@Override
+	protected float handTarget() {
+		return 2 - 4 * (radius.getValue() - 1) / 31f;
+	}
+
 	@Override
 	protected Component describe() {
 		return ControlsLang.component("module.curve.description", radius.getValue());

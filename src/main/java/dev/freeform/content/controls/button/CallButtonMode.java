@@ -3,14 +3,15 @@ package dev.freeform.content.controls.button;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.INamedIconOptions;
 import com.simibubi.create.foundation.gui.AllIcons;
 
+import dev.freeform.client.render.FreeformGuiTextures.Icon;
 import net.createmod.catnip.lang.Lang;
 
 /** What a press on the button does. */
 public enum CallButtonMode implements INamedIconOptions {
-	CALL_HERE(AllIcons.I_TARGET),
+	CALL_HERE(Icon.GO_TO_STOP),
 	NEXT_STOP(AllIcons.I_CONFIG_NEXT),
-	PAUSE(AllIcons.I_PAUSE),
-	CLEAR_CALLS(AllIcons.I_TRASH);
+	PAUSE(Icon.HALT),
+	CLEAR_CALLS(Icon.CLEAR_CALLS);
 
 	private final AllIcons icon;
 

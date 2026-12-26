@@ -17,7 +17,7 @@ public class StopPanelInteraction extends MovingInteractionBehaviour {
 			return true;
 		StopSelection selection = StopPanelMovement.selectionAt(contraptionEntity, localPos);
 		if (selection != null)
-			StopPanelCommandPacket.send(selection, contraptionEntity.getId(), localPos, player.isShiftKeyDown());
+			StopPanelCommandPacket.click(selection, contraptionEntity.getId(), localPos, player.isShiftKeyDown());
 		return true;
 	}
 }

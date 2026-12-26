@@ -34,14 +34,14 @@ Goggles warn when a module can't do anything where it is: a turn module on the f
 - `lit` while its call is waiting or on its way, or while paused in pause mode. `powered` = pressed in.
 
 ## Stop panel (`stop_panel`)
-- Goes inside the cabin, works standing still and while moving. Scroll on it to pick a stop, click to go, sneak-click to pause or go on.
+- Goes inside the cabin, works standing still and while moving. Scroll on it to pick a stop, click to go. Sneak-click opens a list of all stops with lamps (red: called, yellow: the build is here), and buttons to pause and to forget all calls.
 - Shows the picked stop's name, orange while it is only picked, white when the build is there or going there.
 - Links itself: while moving it knows its route; standing still it uses the route it last rode on, or the nearest one within 16 blocks.
 - Stop names are fetched only by players within 16 blocks who have it on screen, once a second.
 
 ## Route sequencer (`route_sequencer`)
-- Against a horizontal side of the drive, `horizontal_facing` = away from the drive. Right click opens a screen in the style of the Sequenced Gearshift.
-- Up to 12 steps, five on screen: **Go to** (stop, by name), **Next stop**, **Previous stop**, **Wait** (time), **Await redstone**, **Repeat** (from the top, N times or forever), **End**.
+- Against a horizontal side of the drive, `horizontal_facing` = away from the drive. Right click opens a screen with one row per step, and buttons to add, remove and move steps.
+- Up to 12 steps, five on screen (scroll for more): **Go to** (stop, by name), **Next stop**, **Previous stop**, **Wait** (time), **Await redstone**, **Repeat** (from the top, N times or forever).
 - Start: on a redstone pulse / runs while powered / always runs.
 - Comparator gives the number of the current step. Goggles show the step and what it waits for.
 - While it is there the drive only goes where it is told; call buttons and panels still work in between.
@@ -49,13 +49,7 @@ Goggles warn when a module can't do anything where it is: a turn module on the f
 ## Example: a lift that goes down diagonally, then sideways
 Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on the top one ("Top") and the last one ("Bottom"), curve module on the middle one. Two call buttons on the walls, a stop panel in the car. For a lift that goes by itself: a sequencer with Go to Bottom, Wait 10 s, Go to Top, Wait 10 s, start "always runs".
 
-## For looks: shapes the code uses
-Model must fit these, in pixels; "node" side is where it sticks on.
-- All modules, drawn for `facing=up` (node is below): plate x2-14, z2-14, y0-5. Scroll box is centred on top (8,5,8), 8x8 pixels, so keep that area flat. Stop and signal modules use the same shape.
-- `call_button`, drawn for `face=floor`: x4-12, z4-12, y0-3. Vanilla button states (`face`,`facing`), `powered` = pressed.
-- `stop_panel`, drawn for `horizontal_facing=north` (front is at the north side, back against the wall at z16): x1-15, y1-15, z13-16. Text is drawn by code on the front, in x2-14, y8-14; button area below it.
-- `route_sequencer`: full block; `horizontal_facing` is the side with the "screen", the opposite side touches the drive.
-- Tags to write (`data/minecraft/tags/block/mineable/{pickaxe,axe}.json`): all nine blocks, or they drop nothing. Item tooltips are yours as well (`looks.json`).
+Sizes, scroll box places and screens follow docs/LOOKS.md and docs/SCREENS.md.
 
 ## Open
 - Smoothness as a setting: needs `NodeSettings.easing(float blocks)` from the movement part; the speed module would get a second row for it.

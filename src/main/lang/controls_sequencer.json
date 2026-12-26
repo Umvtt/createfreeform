@@ -17,8 +17,11 @@
   "freeform.sequencer.doing.repeat": "starting again from the top",
   "freeform.sequencer.doing.end": "done",
 
-  "freeform.gui.sequencer.page_up": "Earlier steps",
-  "freeform.gui.sequencer.page_down": "Later steps",
+  "freeform.gui.sequencer.add_step": "Add step",
+  "freeform.gui.sequencer.add": "Add a step after this one",
+  "freeform.gui.sequencer.remove": "Remove this step",
+  "freeform.gui.sequencer.up": "Move this step up",
+  "freeform.gui.sequencer.down": "Move this step down",
   "freeform.gui.sequencer.start": "When it starts",
   "freeform.gui.sequencer.start.on_pulse": "On a pulse",
   "freeform.gui.sequencer.start.on_pulse.long": "Once per redstone pulse",
@@ -44,8 +47,6 @@
   "freeform.gui.sequencer.step.repeat.long": "Start again from the top",
   "freeform.gui.sequencer.step.repeat.value": "How many times",
   "freeform.gui.sequencer.step.repeat.hint": "0 is forever",
-  "freeform.gui.sequencer.step.end": "End",
-  "freeform.gui.sequencer.step.end.long": "End",
 
   "freeform.gui.sequencer.no_stops": "No stops",
   "freeform.gui.sequencer.no_stops.hint": "Put a stop module on the route first",

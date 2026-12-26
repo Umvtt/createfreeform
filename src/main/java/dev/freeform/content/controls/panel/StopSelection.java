@@ -4,6 +4,7 @@ import java.util.List;
 
 import dev.freeform.content.controls.ControlsLang;
 import io.netty.buffer.ByteBuf;
+import net.createmod.catnip.codecs.stream.CatnipStreamCodecBuilders;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
@@ -82,13 +83,30 @@ public class StopSelection {
 				.name();
 	}
 
-	/** One stop: its index on the route and its name. */
-	public record Entry(int node, String name) {
+	public List<Entry> getStops() {
+		return stops;
+	}
+
+	/** Name of the stop the build is at or heading for, or empty. */
+	public String getHeadingName() {
+		for (Entry stop : stops)
+			if (stop.node() == heading)
+				return stop.name();
+		return "";
+	}
+
+	public enum Lamp {
+		DARK, CALLED, HERE
+	}
+
+	/** One stop: its index on the route, its name and what its lamp shows. */
+	public record Entry(int node, String name, Lamp lamp) {
 		public static final int MAX_NAME_LENGTH = 64;
 
 		public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Entry::node,
 			ByteBufCodecs.stringUtf8(MAX_NAME_LENGTH), Entry::name,
+			CatnipStreamCodecBuilders.ofEnum(Lamp.class), Entry::lamp,
 			Entry::new);
 	}
 }

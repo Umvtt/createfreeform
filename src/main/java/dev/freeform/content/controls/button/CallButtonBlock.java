@@ -10,6 +10,7 @@ import dev.freeform.content.controls.FreeformControls;
 import net.createmod.catnip.math.VoxelShaper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
@@ -39,13 +40,19 @@ public class CallButtonBlock extends FaceAttachedHorizontalDirectionalBlock
 	public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
 	public static final int PRESSED_TICKS = 10;
-	public static final int HEIGHT = 3;
-	public static final int PRESSED_HEIGHT = 2;
+	public static final float HEIGHT = 5;
+	public static final float PRESSED_HEIGHT = 3.5f;
 
-	private static final VoxelShaper SHAPE =
-		VoxelShaper.forDirectional(Block.box(4, 0, 4, 12, HEIGHT, 12), Direction.UP);
-	private static final VoxelShaper PRESSED_SHAPE =
-		VoxelShaper.forDirectional(Block.box(4, 0, 4, 12, PRESSED_HEIGHT, 12), Direction.UP);
+	private static final VoxelShaper SHAPE = shape(false, HEIGHT);
+	private static final VoxelShaper PRESSED_SHAPE = shape(false, PRESSED_HEIGHT);
+	/** On a floor or ceiling, turned to east or west. */
+	private static final VoxelShaper SIDEWAYS_SHAPE = shape(true, HEIGHT);
+	private static final VoxelShaper PRESSED_SIDEWAYS_SHAPE = shape(true, PRESSED_HEIGHT);
+
+	private static VoxelShaper shape(boolean sideways, float height) {
+		return VoxelShaper.forDirectional(
+			sideways ? Block.box(3, 0, 4, 13, height, 12) : Block.box(4, 0, 3, 12, height, 13), Direction.UP);
+	}
 
 	public CallButtonBlock(Properties properties) {
 		super(properties);
@@ -115,7 +122,13 @@ public class CallButtonBlock extends FaceAttachedHorizontalDirectionalBlock
 
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return (state.getValue(POWERED) ? PRESSED_SHAPE : SHAPE).get(getConnectedDirection(state));
+		Direction outwards = getConnectedDirection(state);
+		boolean pressed = state.getValue(POWERED);
+		if (outwards.getAxis()
+			.isVertical() && state.getValue(FACING)
+				.getAxis() == Axis.X)
+			return (pressed ? PRESSED_SIDEWAYS_SHAPE : SIDEWAYS_SHAPE).get(outwards);
+		return (pressed ? PRESSED_SHAPE : SHAPE).get(outwards);
 	}
 
 	@Override

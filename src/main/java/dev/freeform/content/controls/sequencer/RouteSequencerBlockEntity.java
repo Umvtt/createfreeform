@@ -13,6 +13,8 @@ import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RouteStop;
 import dev.freeform.content.controls.ControlsLang;
+import net.createmod.catnip.animation.LerpedFloat;
+import net.createmod.catnip.animation.LerpedFloat.Chaser;
 import net.createmod.catnip.nbt.NBTHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -32,6 +34,7 @@ public class RouteSequencerBlockEntity extends SmartBlockEntity implements Route
 	private static final ResourceLocation DRIVE_ID = Freeform.id("route_drive");
 	/** A pulse is forgotten if the route doesn't ask for it soon, so that it can't start something much later. */
 	private static final int PULSE_TICKS = 3;
+	private static final int DRUM_DEGREES_PER_STEP = 45;
 
 	private List<SequenceStep> steps = SequenceStep.tidy(List.of());
 	private StartMode startMode = StartMode.ON_PULSE;
@@ -44,6 +47,8 @@ public class RouteSequencerBlockEntity extends SmartBlockEntity implements Route
 	private int currentStep;
 	private boolean blocked;
 	private List<RouteStop> stops = List.of();
+	/** Client only: how far the drum has rolled, in degrees. */
+	private final LerpedFloat drum = LerpedFloat.linear();
 
 	public RouteSequencerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -122,6 +127,12 @@ public class RouteSequencerBlockEntity extends SmartBlockEntity implements Route
 		super.tick();
 		if (pulseTicks > 0)
 			pulseTicks--;
+		if (level != null && level.isClientSide)
+			drum.tickChaser();
+	}
+
+	public float drum(float partialTicks) {
+		return drum.getValue(partialTicks);
 	}
 
 	@Override
@@ -316,7 +327,10 @@ public class RouteSequencerBlockEntity extends SmartBlockEntity implements Route
 		steps = SequenceStep.readAll(tag.getList("Steps", Tag.TAG_COMPOUND));
 		startMode = NBTHelper.readEnum(tag, "StartMode", StartMode.class);
 		if (clientPacket) {
-			currentStep = tag.getInt("CurrentStep");
+			int step = tag.getInt("CurrentStep");
+			if (step != currentStep)
+				drum.chase(drum.getChaseTarget() + DRUM_DEGREES_PER_STEP, .2f, Chaser.EXP);
+			currentStep = step;
 			blocked = tag.getBoolean("Blocked");
 			stops = readStops(tag.getList("Stops", Tag.TAG_COMPOUND));
 			return;

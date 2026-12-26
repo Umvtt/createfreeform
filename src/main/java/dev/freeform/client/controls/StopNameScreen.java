@@ -2,10 +2,10 @@ package dev.freeform.client.controls;
 
 import org.lwjgl.glfw.GLFW;
 
-import com.simibubi.create.foundation.gui.AllGuiTextures;
 import com.simibubi.create.foundation.gui.AllIcons;
 import com.simibubi.create.foundation.gui.widget.IconButton;
 
+import dev.freeform.client.render.FreeformGuiTextures;
 import dev.freeform.content.controls.ControlsLang;
 import dev.freeform.content.controls.FreeformControls;
 import dev.freeform.content.module.RenameStopPacket;
@@ -17,11 +17,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 
-/** One text field for the name of a stop. Built from the parts of Create's category name screen. */
+/** One text field for the name of a stop. */
 public class StopNameScreen extends AbstractSimiScreen {
-	private static final AllGuiTextures HEADER = AllGuiTextures.STOCK_KEEPER_CATEGORY_HEADER;
-	private static final AllGuiTextures FIELD = AllGuiTextures.STOCK_KEEPER_CATEGORY_EDIT;
-	private static final AllGuiTextures FOOTER = AllGuiTextures.STOCK_KEEPER_CATEGORY_FOOTER;
+	private static final FreeformGuiTextures BACKGROUND = FreeformGuiTextures.STOP_NAME;
 
 	private final BlockPos pos;
 	private String name;
@@ -35,12 +33,12 @@ public class StopNameScreen extends AbstractSimiScreen {
 
 	@Override
 	protected void init() {
-		setWindowSize(HEADER.getWidth(), HEADER.getHeight() + FIELD.getHeight() + FOOTER.getHeight());
+		setWindowSize(BACKGROUND.getWidth(), BACKGROUND.getHeight());
 		super.init();
 
-		nameInput = new EditBox(font, guiLeft + 47, guiTop + 33, 124, 10, title);
+		nameInput = new EditBox(font, guiLeft + 39, guiTop + 25, 134, 10, title);
 		nameInput.setBordered(false);
-		nameInput.setTextColor(0xffeeeeee);
+		nameInput.setTextColor(FreeformGuiTextures.TEXT);
 		nameInput.setMaxLength(StopModuleBlockEntity.MAX_NAME_LENGTH);
 		nameInput.setValue(name);
 		nameInput.setResponder(value -> name = value);
@@ -49,26 +47,20 @@ public class StopNameScreen extends AbstractSimiScreen {
 		nameInput.setFocused(true);
 		nameInput.setHighlightPos(0);
 
-		IconButton confirm = new IconButton(guiLeft + 167, guiTop + 64, AllIcons.I_CONFIRM);
+		IconButton confirm = new IconButton(guiLeft + 165, guiTop + 49, AllIcons.I_CONFIRM);
 		confirm.withCallback(this::confirm);
 		addRenderableWidget(confirm);
 	}
 
 	@Override
 	protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-		int y = guiTop;
-		HEADER.render(graphics, guiLeft, y);
-		y += HEADER.getHeight();
-		FIELD.render(graphics, guiLeft, y);
-		y += FIELD.getHeight();
-		FOOTER.render(graphics, guiLeft, y);
-
-		graphics.drawString(font, title, guiLeft + HEADER.getWidth() / 2 - font.width(title) / 2, guiTop + 4, 0x3D3C48,
-			false);
-		graphics.renderItem(FreeformControls.STOP_MODULE.asStack(), guiLeft + 16, guiTop + 29);
+		BACKGROUND.render(graphics, guiLeft, guiTop);
+		graphics.drawString(font, title, guiLeft + 95 - font.width(title) / 2, guiTop + 4,
+			FreeformGuiTextures.TITLE_ANDESITE, false);
+		graphics.renderItem(FreeformControls.STOP_MODULE.asStack(), guiLeft + 10, guiTop + 21);
 		GuiGameElement.of(FreeformControls.STOP_MODULE.asStack())
-			.<GuiGameElement.GuiRenderBuilder>at(guiLeft + HEADER.getWidth() + 12, guiTop + windowHeight - 50, -200)
-			.scale(4)
+			.<GuiGameElement.GuiRenderBuilder>at(guiLeft + windowWidth + 6, guiTop + windowHeight - 56, -200)
+			.scale(5)
 			.render(graphics);
 	}
 

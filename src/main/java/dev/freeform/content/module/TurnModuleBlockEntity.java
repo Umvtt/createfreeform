@@ -60,6 +60,12 @@ public class TurnModuleBlockEntity extends RouteModuleBlockEntity implements Tra
 			turn.flipDirection();
 	}
 
+	/** The hand turns as far as the build will, seen from the front. */
+	@Override
+	protected float handTarget() {
+		return turn.isClockwise() ? -turn.getValue() : turn.getValue();
+	}
+
 	@Override
 	protected Component describe() {
 		return ControlsLang.component("module.turn.description", turn.formatValue(),
