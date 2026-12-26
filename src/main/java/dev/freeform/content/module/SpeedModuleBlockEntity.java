@@ -14,9 +14,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Makes the leg that starts at this node slower or faster than the drive turns. Set in steps of 10%. */
+/** Makes the leg that starts at this node slower or faster than the drive turns, and its starts and stops softer or harder. */
 public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
-	private SingleRowBehaviour speed;
+	private SpeedScrollBehaviour speed;
 
 	public SpeedModuleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -24,9 +24,7 @@ public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
 
 	@Override
 	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
-		speed = new SingleRowBehaviour(ControlsLang.component("module.speed.label"),
-			ControlsLang.component("module.speed.row"), this, new ModuleValueSlot(), 40, 10, "FreeformSpeed",
-			tenths -> tenths * 10 + "%");
+		speed = new SpeedScrollBehaviour(ControlsLang.component("module.speed.label"), this, new ModuleValueSlot());
 		speed.value = 5;
 		behaviours.add(speed);
 	}
@@ -34,6 +32,7 @@ public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
 	@Override
 	protected void contributeSettings(NodeSettings settings) {
 		settings.speedFactor(speed.getValue() / 10f);
+		settings.smoothTicks(speed.smoothTicks());
 	}
 
 	@Nullable
@@ -51,6 +50,6 @@ public class SpeedModuleBlockEntity extends RouteModuleBlockEntity {
 
 	@Override
 	protected Component describe() {
-		return ControlsLang.component("module.speed.description", speed.formatValue());
+		return ControlsLang.component("module.speed.description", speed.formatValue(), speed.formatSmoothness());
 	}
 }
