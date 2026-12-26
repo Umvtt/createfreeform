@@ -1,0 +1,127 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+    id "java-library"
+    id "net.neoforged.moddev" version "2.0.141"
+}
+
+version = mod_version
+group = "dev.freeform"
+
+base {
+    archivesName = "create-freeform-${minecraft_version}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = neo_version
+
+    parchment {
+        minecraftVersion = minecraft_version
+        mappingsVersion = parchment_version
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+
+    runs {
+        configureEach {
+            systemProperty "neoforge.enabledGameTestNamespaces", mod_id
+            jvmArgument "-XX:+IgnoreUnrecognizedVMOptions"
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        client {
+            client()
+        }
+        server {
+            server()
+            gameDirectory = project.file("run/server")
+            programArgument "--nogui"
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            gameDirectory = project.file("run/gametest")
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = "https://maven.createmod.net" } // Create, Ponder, Flywheel
+    maven { url = "https://maven.ithundxr.dev/snapshots" } // Registrate
+    maven { url = "https://mvn.devos.one/snapshots" } // Registrate, second source
+    maven { url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven" } // config port that Ponder needs
+}
+
+dependencies {
+    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    implementation("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
+    implementation("com.tterrag.registrate:Registrate:${registrate_version}")
+
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs << "-Xmaxerrs" << "1000"
+}
+
+def generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    def values = [
+        mod_id              : mod_id,
+        mod_name            : mod_name,
+        mod_version         : mod_version,
+        mod_author          : mod_author,
+        mod_license         : mod_license,
+        mod_description     : mod_description,
+        minecraft_version   : minecraft_version,
+        create_version_range: create_version_range,
+    ]
+    inputs.properties values
+    expand values
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+// Every part of the mod keeps its own text file in src/main/lang; the game gets one.
+def mergeLang = tasks.register("mergeLang") {
+    def parts = fileTree("src/main/lang") { include "*.json" }
+    def out = layout.buildDirectory.dir("generated/lang")
+    inputs.files parts
+    outputs.dir out
+    doLast {
+        def merged = new TreeMap<String, Object>()
+        parts.files.sort { it.name }.each { file ->
+            new JsonSlurper().parse(file, "UTF-8").each { key, value ->
+                if (merged.containsKey(key))
+                    throw new GradleException("Text key '$key' is in two files, second: ${file.name}")
+                merged[key] = value
+            }
+        }
+        def target = out.get().file("assets/freeform/lang/en_us.json").asFile
+        target.parentFile.mkdirs()
+        target.setText(JsonOutput.prettyPrint(JsonOutput.toJson(merged)), "UTF-8")
+    }
+}
+sourceSets.main.resources.srcDir mergeLang
+
+jar {
+    from("LICENSE") {
+        rename { "LICENSE_freeform" }
+    }
+}
