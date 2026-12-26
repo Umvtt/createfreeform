@@ -17,6 +17,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOp
 import dev.engine_room.flywheel.lib.transform.TransformStack;
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteStop;
+import dev.freeform.api.RunMode;
 import dev.freeform.content.controls.ControlsLang;
 import dev.freeform.content.controls.RouteLinks;
 import dev.freeform.content.module.StopModuleBlockEntity;
@@ -81,7 +82,7 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 		if (getBlockState().getValue(CallButtonBlock.POWERED))
 			level.scheduleTick(worldPosition, getBlockState().getBlock(), CallButtonBlock.PRESSED_TICKS);
 
-		if (targetOffset == null) {
+		if (isLinkBroken()) {
 			linkToNearest();
 			return;
 		}
@@ -115,7 +116,7 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 
 	/** Server side. The player is null if redstone did it. */
 	void press(@Nullable Player player) {
-		if (targetOffset == null)
+		if (isLinkBroken())
 			linkToNearest();
 		RouteHandle route = findRoute();
 		String problem = route != null ? act(route) : targetOffset == null ? "not_linked" : "no_route";
@@ -130,21 +131,32 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 		refreshLight(route);
 	}
 
+	/** Never linked, or the node is gone, or a build carried the button away from it. */
+	private boolean isLinkBroken() {
+		return targetOffset == null || level.isLoaded(targetPos()) && findNode() == null;
+	}
+
 	/** Returns the key of what went wrong, or null. */
 	@Nullable
 	private String act(RouteHandle route) {
+		if (route.nodeCount() == 0)
+			return "no_route";
+		// In the other modes the build goes its own way and would leave the call waiting.
+		if (mode.get()
+			.isCall() && route.runMode() != RunMode.ON_CALL)
+			return "not_on_call";
 		switch (mode.get()) {
 		case CALL_HERE -> {
 			int stop = RouteLinks.indexOf(route, findNode());
 			if (stop == -1)
 				return "no_stop";
-			call(route, stop);
+			return call(route, stop);
 		}
 		case NEXT_STOP -> {
 			int stop = nextStop(route);
 			if (stop == -1)
 				return "no_stops";
-			call(route, stop);
+			return call(route, stop);
 		}
 		case PAUSE -> route.setHalted(!route.isHalted());
 		case CLEAR_CALLS -> route.clearCalls();
@@ -152,11 +164,13 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 		return null;
 	}
 
-	/** If the build is there or was called already, the press is fine as well. */
-	private void call(RouteHandle route, int node) {
-		RouteLinks.call(route, node);
+	@Nullable
+	private String call(RouteHandle route, int node) {
+		if (!RouteLinks.call(route, node))
+			return "build_far_away";
 		calledNode = node;
 		setChanged();
+		return null;
 	}
 
 	/** The first stop after the current node, or else the first one of the route. -1 if there are none. */
@@ -260,7 +274,8 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 
 		String stopName = stopName(node);
 		(stopName.isEmpty() ? ControlsLang.translate(description)
-			: ControlsLang.translate("call_button.call_here.description_named", stopName)).style(ChatFormatting.GRAY)
+			: ControlsLang.translate("call_button.call_here.description_named", stopName))
+				.style(ChatFormatting.GRAY)
 				.forGoggles(tooltip, 1);
 		return true;
 	}

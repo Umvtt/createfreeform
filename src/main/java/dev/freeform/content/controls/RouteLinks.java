@@ -7,8 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import dev.freeform.api.NodeModule;
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteNode;
+import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RouteStop;
-import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.content.module.StopModuleBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -82,12 +82,7 @@ public class RouteLinks {
 
 	/** Index of a node on the route, or -1. */
 	public static int indexOf(RouteHandle route, @Nullable BlockPos nodePos) {
-		if (nodePos == null)
-			return -1;
-		if (route instanceof RouteDriveBlockEntity drive)
-			return drive.indexOf(nodePos);
-		RouteStop stop = stopAt(route, nodePos);
-		return stop == null ? -1 : stop.node();
+		return nodePos == null ? -1 : route.nodeAt(nodePos);
 	}
 
 	/** True if the build stands still at this node. */
@@ -98,9 +93,9 @@ public class RouteLinks {
 		};
 	}
 
-	/** Calls the build, unless it is there already: such a call would stay open until the next trip. */
-	public static void call(RouteHandle route, int node) {
-		if (!restsAt(route, node))
-			route.call(node);
+	/** Calls the build. True if it comes, is called already, or stands there. */
+	public static boolean call(RouteHandle route, int node) {
+		return restsAt(route, node) || route.pendingCalls()
+			.contains(node) || route.call(node) || route.phase() == RoutePhase.HALTED && route.currentNode() == node;
 	}
 }

@@ -1,0 +1,56 @@
+{
+ "variants": {
+  "facing=up,active=false": {
+   "model": "freeform:block/stop_module/block"
+  },
+  "facing=up,active=true": {
+   "model": "freeform:block/stop_module/block_active"
+  },
+  "facing=down,active=false": {
+   "model": "freeform:block/stop_module/block",
+   "x": 180
+  },
+  "facing=down,active=true": {
+   "model": "freeform:block/stop_module/block_active",
+   "x": 180
+  },
+  "facing=south,active=false": {
+   "model": "freeform:block/stop_module/block",
+   "x": 270
+  },
+  "facing=south,active=true": {
+   "model": "freeform:block/stop_module/block_active",
+   "x": 270
+  },
+  "facing=west,active=false": {
+   "model": "freeform:block/stop_module/block",
+   "x": 270,
+   "y": 90
+  },
+  "facing=west,active=true": {
+   "model": "freeform:block/stop_module/block_active",
+   "x": 270,
+   "y": 90
+  },
+  "facing=north,active=false": {
+   "model": "freeform:block/stop_module/block",
+   "x": 270,
+   "y": 180
+  },
+  "facing=north,active=true": {
+   "model": "freeform:block/stop_module/block_active",
+   "x": 270,
+   "y": 180
+  },
+  "facing=east,active=false": {
+   "model": "freeform:block/stop_module/block",
+   "x": 270,
+   "y": 270
+  },
+  "facing=east,active=true": {
+   "model": "freeform:block/stop_module/block_active",
+   "x": 270,
+   "y": 270
+  }
+ }
+}

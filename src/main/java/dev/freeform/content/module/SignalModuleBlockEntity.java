@@ -47,24 +47,23 @@ public class SignalModuleBlockEntity extends VisitedModuleBlockEntity {
 		if (level == null || level.isClientSide)
 			return;
 		pulseTicks = 0;
-		setPowered(switch (mode()) {
-		case WHILE_RESTING -> isBuildHere();
-		case PULSE -> false;
-		case HOLD_UNTIL_POWERED, HOLD_WHILE_POWERED -> level.hasNeighborSignal(worldPosition);
-		});
+		refreshState();
 		// The neighbours have to look again even if POWERED stayed the same: it may now be an input.
 		level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
 	}
 
-	void readInput() {
-		if (level != null && !mode().output)
-			setPowered(level.hasNeighborSignal(worldPosition));
+	@Override
+	protected void refreshState() {
+		setPowered(switch (mode()) {
+		case WHILE_RESTING -> isBuildHere();
+		case PULSE -> pulseTicks > 0;
+		case HOLD_UNTIL_POWERED, HOLD_WHILE_POWERED -> RouteModuleBlock.hasSignal(getBlockState(), level, worldPosition);
+		});
 	}
 
-	private void setPowered(boolean powered) {
-		if (level == null || getBlockState().getValue(RouteModuleBlock.POWERED) == powered)
-			return;
-		level.setBlockAndUpdate(worldPosition, getBlockState().setValue(RouteModuleBlock.POWERED, powered));
+	void readInput() {
+		if (level != null && !mode().output)
+			refreshState();
 	}
 
 	@Override

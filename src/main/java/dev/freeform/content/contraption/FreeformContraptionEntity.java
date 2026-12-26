@@ -32,10 +32,12 @@ import dev.freeform.core.math.V3;
 import dev.freeform.registry.FreeformEntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -58,6 +60,8 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private static final int SYNC_TICKS = 10;
 	private static final int SMOOTH_TICKS = 15;
 	private static final int IDLE_TICKS = 20;
+	/** Blocks per tick that turning may add at the far end of a build. */
+	private static final double MAX_EDGE_SPEED = 0.5;
 
 	@Nullable
 	private RoutePlan plan;
@@ -122,12 +126,14 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	}
 
 	private void tickServer() {
+		boolean orphan = false;
 		if (level().isLoaded(drivePos)) {
 			RouteDriveBlockEntity drive = drive();
-			if (drive == null || !drive.attach(this)) {
-				disassemble();
-				return;
-			}
+			orphan = drive == null || !drive.attach(this);
+		}
+		if (orphan && tickCount % 20 == 0 && canPlace()) {
+			disassemble();
+			return;
 		}
 		if (isStalled()) {
 			setContraptionMotion(Vec3.ZERO);
@@ -136,6 +142,11 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		if (!announced) {
 			announced = true;
 			visit(motion.node(), true, NodeModule::onArrive);
+		}
+		boolean blocked = orphan || !isLandAheadReady();
+		if (blocked != brain.blocked) {
+			brain.blocked = blocked;
+			syncSoon = true;
 		}
 		if (motion.isResting() && !leaveNode()) {
 			setContraptionMotion(Vec3.ZERO);
@@ -155,8 +166,13 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private boolean leaveNode() {
 		int node = motion.node();
 		if (brain.placeRequested) {
-			place(false);
-			return false;
+			brain.placeRequested = false;
+			syncSoon = true;
+			if (canPlace()) {
+				place(false);
+				return false;
+			}
+			brain.halted = true;
 		}
 		if (brain.wait > 0) {
 			brain.wait--;
@@ -164,7 +180,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		}
 		boolean wasHeld = held;
 		held = false;
-		boolean paused = rpm == 0 || brain.halted || brain.mode == RunMode.CONTINUOUS && brain.powered;
+		boolean paused = rpm == 0 || brain.halted || brain.blocked || brain.mode == RunMode.CONTINUOUS && brain.powered;
 		if (!paused && !brain.isOnTrip() && !brain.wantsToLeave(node))
 			paused = true;
 		if (paused) {
@@ -196,8 +212,43 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 			return;
 		if (placeMode == PlaceMode.AT_THE_DRIVE && motion.node() != 0)
 			return;
-		if (GridTurn.exact(turn) != null)
+		// Looking at every block costs something, so not on every tick.
+		if (idle % IDLE_TICKS == 0 && canPlace())
 			place(true);
+	}
+
+	/**
+	 * True if every block fits where it would land. Create itself doesn't ask: it breaks what is in the way, and can lose
+	 * what is in a chest.
+	 */
+	public boolean canPlace() {
+		if (contraption == null || GridTurn.exact(turn) == null)
+			return false;
+		BlockPos at = BlockPos.containing(getAnchorVec().add(.5, .5, .5));
+		if (position().distanceTo(Vec3.atLowerCornerOf(at)) > 0.01)
+			return false;
+		StructureTransform transform = makeStructureTransform();
+		for (BlockPos local : contraption.getBlocks().keySet()) {
+			BlockPos target = transform.apply(local);
+			if (level().isOutsideBuildHeight(target) || !level().isLoaded(target)
+				|| !level().getBlockState(target).canBeReplaced())
+				return false;
+		}
+		return true;
+	}
+
+	/** True if the build can go on without entering land that isn't running. */
+	private boolean isLandAheadReady() {
+		if (!(level() instanceof ServerLevel server))
+			return true;
+		double ahead = 2 + Math.abs(motion.isTurningOnTheSpot() ? 0 : motion.velocity()) * 9;
+		AABB box = getBoundingBox().inflate(ahead, 0, ahead);
+		for (int x = SectionPos.blockToSectionCoord(box.minX); x <= SectionPos.blockToSectionCoord(box.maxX); x++)
+			for (int z = SectionPos.blockToSectionCoord(box.minZ); z <= SectionPos.blockToSectionCoord(box.maxZ); z++)
+				if (!server.isPositionEntityTicking(new BlockPos(SectionPos.sectionToBlockCoord(x), 0,
+					SectionPos.sectionToBlockCoord(z))))
+					return false;
+		return true;
 	}
 
 	private void place(boolean keepRunning) {
@@ -232,10 +283,19 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	}
 
 	private Motion.Order order() {
-		int direction = brain.halted ? 0 : brain.direction;
+		int direction = brain.halted || brain.blocked ? 0 : brain.direction;
 		float speed = Math.abs(rpm);
 		return new Motion.Order(KineticBlockEntity.convertToLinear(speed), KineticBlockEntity.convertToAngular(speed),
-			direction, SMOOTH_TICKS, node -> brain.placeRequested || brain.haltsAt(plan.route(), node));
+			Math.toDegrees(MAX_EDGE_SPEED / Math.max(1, reach())), direction, SMOOTH_TICKS, node -> brain.placeRequested || brain.haltsAt(plan.route(), node));
+	}
+
+	/** From the pivot to the farthest corner. */
+	private double reach() {
+		AABB box = contraption.bounds;
+		double x = Math.max(Math.abs(box.minX - .5), Math.abs(box.maxX - .5));
+		double y = Math.max(Math.abs(box.minY - .5), Math.abs(box.maxY - .5));
+		double z = Math.max(Math.abs(box.minZ - .5), Math.abs(box.maxZ - .5));
+		return Math.sqrt(x * x + y * y + z * z);
 	}
 
 	private boolean isHeld(int node) {
@@ -381,13 +441,24 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 			drive.buildLost(this);
 	}
 
+	/** Without the drive's terrain check: a turned build has no single front. */
+	@Override
+	public boolean supportsTerrainCollision() {
+		return false;
+	}
+
 	// What others ask
+
+	@Override
+	public int nodeAt(BlockPos nodePos) {
+		return plan == null ? -1 : plan.indexOf(nodePos);
+	}
 
 	@Override
 	public RoutePhase phase() {
 		if (motion == null)
 			return RoutePhase.NO_ROUTE;
-		if (brain.halted || rpm == 0)
+		if (brain.halted || brain.blocked || rpm == 0)
 			return RoutePhase.HALTED;
 		if (!motion.isResting())
 			return motion.isTurningOnTheSpot() ? RoutePhase.TURNING : RoutePhase.MOVING;

@@ -62,7 +62,16 @@ public abstract class RouteModuleBlock<T extends RouteModuleBlockEntity> extends
 		BlockState state = defaultBlockState().setValue(FACING, context.getClickedFace());
 		if (!isFreeSide(level, nodePos(state, pos), state.getValue(FACING)))
 			return null;
-		return state.setValue(POWERED, readsRedstone() && level.hasNeighborSignal(pos));
+		return state.setValue(POWERED, readsRedstone() && hasSignal(state, level, pos));
+	}
+
+	/** Leaves out the side of the node: a signal on a drive or waypoint is not meant for its modules. */
+	public static boolean hasSignal(BlockState state, Level level, BlockPos pos) {
+		for (Direction side : Direction.values())
+			if (side != state.getValue(FACING)
+				.getOpposite() && level.hasSignal(pos.relative(side), side))
+				return true;
+		return false;
 	}
 
 	/** Not where the carriage passes and not where a shaft goes in. */
@@ -99,7 +108,7 @@ public abstract class RouteModuleBlock<T extends RouteModuleBlockEntity> extends
 		super.neighborChanged(state, level, pos, block, fromPos, isMoving);
 		if (level.isClientSide || !readsRedstone())
 			return;
-		boolean powered = level.hasNeighborSignal(pos);
+		boolean powered = hasSignal(state, level, pos);
 		if (powered != state.getValue(POWERED))
 			level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
 	}

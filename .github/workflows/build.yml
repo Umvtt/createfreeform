@@ -1,23 +1,115 @@
 name: Build
+
 on:
   push:
-  workflow_dispatch:
+  pull_request:
+
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUN_DIR: run/gametest # gameDirectory of the gameTestServer run in build.gradle
+  RESTART_TEST: 'false' # set to 'true' once RestartTests.java really builds and checks a machine
+
+defaults:
+  run:
+    shell: bash # with pipefail, so a failing Gradle is not hidden by tee
+
 jobs:
   build:
+    # A pull request from a branch of this repository is already checked by its push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build and unit tests
-        run: ./gradlew build --stacktrace
-      - uses: actions/upload-artifact@v4
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          name: mod-jar
-          path: build/libs/*.jar
+          cache-provider: basic # the open source cache; the default one has its own terms
+          add-job-summary: never
+
+      - name: Prepare
+        run: |
+          chmod +x gradlew
+          mkdir -p ci-logs
+
+      - name: Compile
+        id: compile
+        run: ./gradlew classes testClasses --console=plain 2>&1 | tee ci-logs/compile.log
+
+      - name: Unit tests and mod file
+        id: package
+        run: ./gradlew build --console=plain 2>&1 | tee ci-logs/build.log
+
+      - name: Upload the mod
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: create-freeform
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Game tests
+        id: gametests
+        timeout-minutes: 20
+        run: ./gradlew runGameTestServer --console=plain 2>&1 | tee ci-logs/gametests.log
+
+      - name: Game test result
+        if: ${{ !cancelled() && steps.gametests.outcome != 'skipped' }}
+        run: python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/gametests.log
+
+      # The same world folder in two separate runs of the server: the first saves in the middle of a trip.
+      - name: Restart test, before
+        if: ${{ env.RESTART_TEST == 'true' }}
+        timeout-minutes: 10
+        env:
+          FREEFORM_RESTART_PHASE: '1'
+        run: |
+          rm -rf "$RUN_DIR/world"
+          ./gradlew runGameTestServer --console=plain 2>&1 | tee ci-logs/restart-1.log
+          python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/restart-1.log --title "Before the restart"
+
+      - name: Restart test, after
+        if: ${{ env.RESTART_TEST == 'true' }}
+        timeout-minutes: 10
+        env:
+          FREEFORM_RESTART_PHASE: '2'
+        run: |
+          ./gradlew runGameTestServer --console=plain 2>&1 | tee ci-logs/restart-2.log
+          python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/restart-2.log --title "After the restart"
+
+      - name: Why it did not build
+        if: ${{ failure() && (steps.compile.outcome == 'failure' || steps.package.outcome == 'failure') }}
+        run: |
+          log=ci-logs/build.log
+          [ -f "$log" ] || log=ci-logs/compile.log
+          python3 tools/ci_summary.py compile "$log"
+
+      - name: Upload logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs
+          path: |
+            ci-logs/
+            run/**/logs/
+            run/**/crash-reports/
+            run/**/gametest-results.jsonl
+            build/reports/
+            build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

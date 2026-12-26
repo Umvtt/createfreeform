@@ -5,7 +5,7 @@ import java.util.Queue;
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.contraption.ContraptionType;
 import com.simibubi.create.content.contraptions.AssemblyException;
-import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.TranslatingContraption;
 
 import dev.freeform.registry.FreeformContraptionTypes;
 import net.minecraft.core.BlockPos;
@@ -13,8 +13,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Everything that hangs together with the carriage. */
-public class FreeformContraption extends Contraption {
+/**
+ * Everything that hangs together with the carriage. It is a TranslatingContraption because Create only keeps players from
+ * sinking into a fast floor on those.
+ */
+public class FreeformContraption extends TranslatingContraption {
 	private Direction facing = Direction.UP;
 	private BlockPos node;
 
@@ -34,6 +37,8 @@ public class FreeformContraption extends Contraption {
 		if (!searchMovedStructure(level, carriage, null))
 			return false;
 		startMoving(level);
+		// Create does this once the entity exists, but the drive already asks for the size before that.
+		storage.initialize();
 		return !blocks.isEmpty();
 	}
 

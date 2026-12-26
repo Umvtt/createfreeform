@@ -113,7 +113,7 @@ public class WaypointBlockEntity extends SmartBlockEntity
 	@Override
 	public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
 		RouteDriveBlockEntity drive = RouteLookup.driveOf(level, worldPosition);
-		int index = drive == null ? -1 : drive.indexOf(worldPosition);
+		int index = drive == null ? -1 : drive.nodeAt(worldPosition);
 		tooltip.add(Component.literal("    ").append(getBlockState().getBlock().getName()));
 		tooltip.add(Component.literal("    ").append(index == -1 ? Freeform.text("goggles.no_drive")
 			: Freeform.text("goggles.node", index)).withStyle(ChatFormatting.GRAY));

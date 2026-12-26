@@ -8,6 +8,7 @@ import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 
+import dev.freeform.content.controls.FreeformControls;
 import dev.freeform.registry.FreeformBlockEntities;
 import dev.freeform.registry.FreeformBlocks;
 import dev.freeform.registry.FreeformContraptionTypes;
@@ -42,6 +43,7 @@ public class Freeform {
 		FreeformBlocks.register();
 		FreeformBlockEntities.register();
 		FreeformEntityTypes.register();
+		FreeformControls.register();
 	}
 
 	public static ResourceLocation id(String path) {

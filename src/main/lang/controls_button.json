@@ -16,5 +16,7 @@
   "freeform.call_button.not_linked": "Not linked to a route",
   "freeform.call_button.no_route": "The linked route is gone, unfinished or too far away",
   "freeform.call_button.no_stop": "The linked point is not on a finished route",
+  "freeform.call_button.not_on_call": "This route runs by itself. Set the drive to \"Only when called\"",
+  "freeform.call_button.build_far_away": "The build is too far away",
   "freeform.call_button.no_stops": "This route has no stops"
 }

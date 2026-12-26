@@ -1,5 +1,6 @@
 package dev.freeform.content.waypoint;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -122,6 +123,19 @@ public interface LinkedNode extends RouteNode {
 		return null;
 	}
 
+	/** Links two nodes by position, for code that has no item in hand. Null if it worked, otherwise what is wrong. */
+	@Nullable
+	static Component link(Level level, BlockPos from, BlockPos to) {
+		LinkedNode first = at(level, from);
+		LinkedNode second = at(level, to);
+		if (first == null || second == null)
+			return Freeform.text("goggles.no_drive");
+		Component problem = checkLink(first, second);
+		if (problem == null)
+			link(first, second);
+		return problem;
+	}
+
 	/** Makes {@code to} the node after {@code from}. Old links of both that this replaces are cut on both ends. */
 	static void link(LinkedNode from, LinkedNode to) {
 		Level level = from.nodeLevel();
@@ -181,7 +195,7 @@ public interface LinkedNode extends RouteNode {
 			return List.of();
 		LinkedNode before = at(level, node.previousNode());
 		LinkedNode after = at(level, next.nextNode());
-		List<NodeSpec> specs = new java.util.ArrayList<>();
+		List<NodeSpec> specs = new ArrayList<>();
 		if (before != null)
 			specs.add(NodeConfig.read(level, before));
 		int leg = specs.size();
@@ -193,7 +207,7 @@ public interface LinkedNode extends RouteNode {
 		for (Route.Segment segment : route.segments()) {
 			if (segment.spot() || segment.from() != leg)
 				continue;
-			List<Vec3> points = new java.util.ArrayList<>();
+			List<Vec3> points = new ArrayList<>();
 			List<V3> path = segment.curve().points();
 			Vec3 startFoot = foot(node.carriageSide());
 			Vec3 endFoot = foot(next.carriageSide());

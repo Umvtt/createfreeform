@@ -22,13 +22,15 @@ All: `facing` = away from the node, plus `powered` (added by controls; a blockst
 | `stop_module` | no box: right click opens the name screen. The name shows when you look at it | 24 letters | no name (gets a number) |
 | `signal_module` | icons: signal while the build rests here / pulse when it arrives or passes / hold it until powered / hold it while powered | - | signal while it rests |
 
-Turn: more than 180 degrees = a second module on the opposite side (they add up).
+Turn: more than 180 degrees = a second module on the opposite side, set to the other direction (the direction is as you look at each module, so two clockwise ones facing each other cancel out).
+Goggles warn when a module can't do anything where it is: a turn module on the first point, a speed module on the last, a curve module where there is no corner or where the build stops.
 `stop_module` also has `active` (the build is here). `signal_module`'s `powered` means it gives a signal (first two modes) or gets one (the hold modes).
 
 ## Call button (`call_button`)
 - Click a stop or any point of the route with the button in hand, then place it, like a Display Link. Or just place it: it links itself to the nearest stop (else the nearest point) within 16 blocks. Range 128.
 - Click, or a redstone pulse, does what its box says. The box only shows while you hold a wrench, so a press never opens it by accident:
   call the build here (default) / send it to the next stop / pause and go on / forget all calls.
+- Calls need the drive's mode "Only when called" (a sequencer sets that by itself); in the other modes the button and panel say so.
 - `lit` while its call is waiting or on its way, or while paused in pause mode. `powered` = pressed in.
 
 ## Stop panel (`stop_panel`)
@@ -44,8 +46,8 @@ Turn: more than 180 degrees = a second module on the opposite side (they add up)
 - Comparator gives the number of the current step. Goggles show the step and what it waits for.
 - While it is there the drive only goes where it is told; call buttons and panels still work in between.
 
-## Umut's lift with this
-Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on the top one ("Top") and the last one ("Reactor"), curve module on the middle one. Two call buttons on the walls, a stop panel in the car. For a lift that goes by itself: a sequencer with Go to Reactor, Wait 10 s, Go to Top, Wait 10 s, start "always runs".
+## Example: a lift that goes down diagonally, then sideways
+Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on the top one ("Top") and the last one ("Bottom"), curve module on the middle one. Two call buttons on the walls, a stop panel in the car. For a lift that goes by itself: a sequencer with Go to Bottom, Wait 10 s, Go to Top, Wait 10 s, start "always runs".
 
 ## For looks: shapes the code uses
 Model must fit these, in pixels; "node" side is where it sticks on.
@@ -55,24 +57,15 @@ Model must fit these, in pixels; "node" side is where it sticks on.
 - `route_sequencer`: full block; `horizontal_facing` is the side with the "screen", the opposite side touches the drive.
 - Tags to write (`data/minecraft/tags/block/mineable/{pickaxe,axe}.json`): all nine blocks, or they drop nothing. Item tooltips are yours as well (`looks.json`).
 
-## Joining (two lines outside this part's folders)
-- `Freeform` constructor, after `FreeformEntityTypes.register()`: `dev.freeform.content.controls.FreeformControls.register();`
-- Client start (`FreeformClient` or a `Dist.CLIENT` mod class): `FreeformControls.registerClient();`
+## Open
+- Smoothness as a setting: needs `NodeSettings.easing(float blocks)` from the movement part; the speed module would get a second row for it.
+- A call button that rides on a build only works while it stands as blocks near a stop. Inside a cabin the stop panel is the right block.
 
-## Asked of the lead
-1. A `call` for the node where the build already rests should return false and add nothing. Now it stays in the list until the next trip. Our buttons, panel and sequencer already avoid it, but the drive's own redstone (`call(0)` in on-call mode) does not.
-2. `NodeSettings.easing(float blocks)`: distance for speeding up and slowing down around this node. The speed module would get a second row for it ("Smoothness"). Fine to leave for later.
-3. Two things we rely on: `stopMoving` of the panel runs while the entity still knows its route, and `tickActors()` also runs while the build rests.
-
-## Worth a game test
+## Worth a game test (on top of `FeatureTests`)
 1. Every module drops when its node is broken, and can't be placed on the carriage side or the shaft side.
-2. Turn module on top of a waypoint, 90 clockwise: a block north of the carriage ends up east of it.
-3. A powered turn, wait or stop module does nothing; unpowered it works on the next trip.
-4. Signal module on a drive: "while resting" lights a lamp next to it and does not power the drive itself. "Hold until powered" keeps the build until a lever is on.
-5. Two call buttons on an on-call route: press one, its light goes on, the build comes, the light goes off. A redstone pulse does the same.
-6. Sequencer: go to B, wait, go to A, wait, "always": two full rounds. A lever on the sequencer does not power the drive.
-7. Stop panel: glued into the build, it still knows its route after the build turned into blocks somewhere else.
-8. Dedicated server starts (no client classes loaded).
-
-## State
-Compiles in GitHub Actions together with the movement part. The sequencer's step logic has 20 unit tests. Nothing of this part has been tried in the real game yet.
+2. A powered turn, wait or stop module does nothing; unpowered it works on the next trip. A lever on the waypoint itself doesn't switch its modules off.
+3. "Signal while resting" on the drive: on as soon as a carriage stands there, off when it leaves, on again when it comes back, off when someone breaks the carriage. It never powers the drive.
+4. Pulse mode: one pulse per arrival, none when the build sets off for the first time.
+5. Pressing a call button in "keep moving" mode adds no call.
+6. Call button whose waypoint was broken links to another point nearby on the next press.
+7. A lever on the sequencer does not power the drive.

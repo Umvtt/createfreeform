@@ -23,11 +23,12 @@ public class Motion {
 	/**
 	 * @param moveSpeed   blocks per tick at speed factor 1
 	 * @param turnSpeed   degrees per tick
+	 * @param maxTurn     most degrees per tick, so the far end of a large build doesn't race
 	 * @param direction   1 towards higher nodes, -1 back, 0 to come to a halt right here
 	 * @param smoothTicks ticks from standing still to full speed
 	 * @param haltAt      nodes to halt at
 	 */
-	public record Order(double moveSpeed, double turnSpeed, int direction, int smoothTicks, IntPredicate haltAt) {}
+	public record Order(double moveSpeed, double turnSpeed, double maxTurn, int direction, int smoothTicks, IntPredicate haltAt) {}
 
 	private final Route route;
 	private int segment;
@@ -95,7 +96,14 @@ public class Motion {
 
 	private double fullSpeed(Order order, int segment) {
 		Segment s = route.segments().get(segment);
-		return s.spot() ? order.turnSpeed() : order.moveSpeed() * route.node(s.from()).speedFactor();
+		if (s.spot())
+			return Math.min(order.turnSpeed(), order.maxTurn());
+		double speed = order.moveSpeed() * route.node(s.from()).speedFactor();
+		double degrees = 0;
+		for (NodeSpec.Turn turn : s.turns())
+			degrees += Math.abs(turn.degrees());
+		// The middle of an eased turn is 1.5 times as fast as its average.
+		return degrees == 0 ? speed : Math.min(speed, order.maxTurn() * s.length() / (1.5 * degrees));
 	}
 
 	private boolean isHalt(Order order, int segment, int direction) {

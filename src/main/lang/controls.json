@@ -13,6 +13,10 @@
 
   "freeform.module.switched_off": "Switched off by redstone",
   "freeform.module.no_node": "Not on a route",
+  "freeform.module.useless.first_point": "Does nothing on the first point, put it on a later one",
+  "freeform.module.useless.last_point": "Does nothing on the last point, put it on an earlier one",
+  "freeform.module.useless.no_corner": "There is no corner at the first or last point",
+  "freeform.module.useless.exact_point": "Can't round a corner where the build stops, waits or turns on the spot",
 
   "freeform.module.turn.label": "Turn",
   "freeform.module.turn.on_the_way_clockwise": "On the way \u27f3",
