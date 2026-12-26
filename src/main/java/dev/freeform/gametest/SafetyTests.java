@@ -14,10 +14,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Things going wrong during a trip. Whatever happens, no block and no item may disappear or double. */
@@ -128,7 +130,7 @@ final class SafetyTests {
 		helper.startSequence()
 			.thenExecute(() -> route.handle()
 				.call(1))
-			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet"))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet: " + route.describe()))
 			.thenIdle(60)
 			.thenExecute(route::assertNothingLost)
 			.thenSucceed();
@@ -154,7 +156,7 @@ final class SafetyTests {
 			.thenIdle(2)
 			.thenExecute(route::assertNothingLost)
 			.thenWaitUntil(() -> {
-				helper.assertTrue(route.build() == null, "still moving");
+				helper.assertTrue(route.build() == null, "still moving: " + route.describe());
 				route.assertNothingLost();
 			})
 			.thenExecute(() -> route.handle()
@@ -222,6 +224,58 @@ final class SafetyTests {
 			.thenSucceed();
 	}
 
+	/** Land ahead that isn't loaded: it waits in front of it, whole, and goes on when the land is there. */
+	@GameTest(template = "empty_16x16x16", timeoutTicks = 3000)
+	static void waitsForLandThatIsNotLoaded(FreeformTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos start = new BlockPos(1608, 100, 1608);
+		BlockPos end = start.east(80);
+		TestRoute route = new TestRoute(helper, 64, helper.fromAbsolute(start), helper.fromAbsolute(end));
+		route.area = new AABB(Vec3.atLowerCornerOf(start), Vec3.atLowerCornerOf(end)).inflate(4);
+		helper.keepLoaded(level, start.offset(-32, 0, -32), end.offset(32, 0, 32));
+		double[] at = new double[1];
+		helper.startSequence()
+			.thenWaitUntil(() -> helper.assertTicking(level, start))
+			.thenWaitUntil(() -> helper.assertTicking(level, end.east(16)))
+			.thenExecute(() -> {
+				route.build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)
+					.start();
+				route.handle()
+					.call(1);
+			})
+			.thenWaitUntil(() -> helper.assertTrue(route.movingBuild()
+				.getX() > start.getX() + 8, "not on its way: " + route.describe()))
+			.thenExecute(() -> setForced(level, start.east(40), end.east(32), false))
+			.thenWaitUntil(() -> helper.assertTrue(route.movingBuild()
+				.brain().blocked, "not waiting: " + route.describe()))
+			.thenIdle(100)
+			.thenExecute(() -> {
+				FreeformContraptionEntity build = route.movingBuild();
+				at[0] = build.getX();
+				helper.assertTrue(at[0] < start.getX() + 48, "it went on into land that isn't running, " + route.describe());
+				helper.assertValueEqual(build.getContraption()
+					.getBlocks()
+					.size(), 5, "blocks while waiting");
+				helper.assertValueEqual(FreeformTestHelper.itemCount(build), TestRoute.INGOTS + TestRoute.DIAMONDS,
+					"items while waiting");
+			})
+			.thenIdle(60)
+			.thenExecute(() -> {
+				helper.assertValueEqual(route.movingBuild()
+					.getX(), at[0], "place while waiting");
+				setForced(level, start.east(40), end.east(32), true);
+			})
+			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenExecute(() -> setForced(level, start.offset(-32, 0, -32), end.offset(32, 0, 32), false))
+			.thenSucceed();
+	}
+
+	private static void setForced(ServerLevel level, BlockPos from, BlockPos to, boolean forced) {
+		for (int x = from.getX() >> 4; x <= to.getX() >> 4; x++)
+			for (int z = Math.min(from.getZ() - 32, to.getZ()) >> 4; z <= to.getZ() + 32 >> 4; z++)
+				level.setChunkForced(x, z, forced);
+	}
+
 	/** A long arm at full speed. Its tip should not jump through people. */
 	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
 	static void tipOfTheBuildStaysBelowOneBlockPerTick(FreeformTestHelper helper) {
@@ -244,7 +298,7 @@ final class SafetyTests {
 			.thenExecute(() -> route.handle()
 				.call(1))
 			.thenWaitUntil(() -> helper.assertTrue(route.build() != null, "not started"))
-			.thenWaitUntil(() -> helper.assertTrue(route.build() == null, "still moving"))
+			.thenWaitUntil(() -> helper.assertTrue(route.build() == null, "still moving: " + route.describe()))
 			.thenExecute(() -> helper.assertTrue(fastest[0] < 1, "the tip moves %.1f blocks per tick".formatted(fastest[0])))
 			.thenSucceed();
 	}

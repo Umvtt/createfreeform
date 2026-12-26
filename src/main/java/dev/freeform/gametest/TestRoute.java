@@ -63,6 +63,13 @@ final class TestRoute {
 
 	/** Places everything except the motor. */
 	TestRoute build(RunMode mode, PlaceMode place) {
+		// A build halts before land that isn't running, and the game only keeps the test's own chunks going.
+		if (area == null)
+			helper.keepLoaded(helper.getLevel(), BlockPos.containing(helper.getBounds()
+				.getMinPosition())
+				.offset(-16, 0, -16), BlockPos.containing(helper.getBounds()
+					.getMaxPosition())
+					.offset(16, 0, 16));
 		helper.setBlock(drivePos(), FreeformBlocks.ROUTE_DRIVE.getDefaultState()
 			.setValue(RouteDriveBlock.FACING, Direction.UP));
 		for (int i = 1; i < nodes.size(); i++)
@@ -266,6 +273,18 @@ final class TestRoute {
 
 	private void check(BlockPos pos, Block block) {
 		helper.assertBlockPresent(block, pos);
+	}
+
+	/** What the route is doing, for messages. */
+	String describe() {
+		if (!(helper.getBlockEntity(drivePos()) instanceof RouteDriveBlockEntity drive))
+			return "no drive";
+		var problem = drive.getLastAssemblyException();
+		return drive.phase() + " at " + drive.currentNode() + ", heading for " + drive.targetNode() + ", speed "
+			+ drive.getSpeed() + ", calls " + drive.pendingCalls() + ", builds " + builds().stream()
+				.map(build -> build.phase() + (build.brain().blocked ? " (blocked)" : "") + " at " + where(build))
+				.toList()
+			+ (problem == null ? "" : ", problem " + problem.component.getString());
 	}
 
 	/** Resting at this node, as blocks or not. */

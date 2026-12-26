@@ -48,6 +48,11 @@ public final class FreeformTestHelper extends GameTestHelper {
 		create = CreateGameTestHelper.of(this);
 	}
 
+	/** Like relativePos, which looks the wrong way in this version of the game. */
+	public BlockPos fromAbsolute(BlockPos pos) {
+		return pos.subtract(absolutePos(BlockPos.ZERO));
+	}
+
 	// rotation
 
 	public void placeMotor(BlockPos pos, Direction facing, int rpm) {
