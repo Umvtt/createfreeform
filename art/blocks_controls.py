@@ -123,6 +123,12 @@ def route_sequencer():
         b.box((4,1,-.5), (12,6,0), "brass", north=pad, south=None)
         b.box((4,3,14), (12,11,15), "metal", north=None); b.box((6.5,5.5,15), (9.5,8.5,16.2), "brass", north=None)   # plug
         b.box((2,15,5), (14,15.5,9), comb, south=None, east=None, west=None)
+        if lit:                                                                                        # glowing panes over the windows
+            def pane(w, h): return Cv(w, h, "pane").checker(0, 0, w, h, "redlit", 3, 4)
+            glow = dict(shade=False, light=12)
+            b.box((-.1,4,5), (0,12,9), None, west=pane, **glow); b.box((16,4,5), (16.1,12,9), None, east=pane, **glow)
+            b.box((2,16,10), (14,16.1,12), None, up=pane, **glow)
+            for x in (2, 12): b.box((x,2,-.1), (x+2,5,0), None, north=pane, **glow)
         out.append(b)
     d = Model("block/route_sequencer/drum", sh, particle=BC); r, a, cy, cz = 3.62, 1.5, 11, 5        # eight sides, 3 pixels each
     F8 = [drum_face(i) for i in range(8)]

@@ -22,8 +22,8 @@ def hazard(w, h):
 def band(w, h):
     """two dark pads for the drive's scroll boxes, worm stripes between them"""
     c = Cv(w, h, "band"); c.bevel(ramp="metal", mid=4)
-    c.blit(hazard(4, h), 5, 0)
-    for x in (4, 9): c.rect(x, 0, 1, h, "metal", 2 if x == 4 else 6)
+    c.blit(hazard(2, h), 6, 0)
+    for x in (5, 8): c.rect(x, 0, 1, h, "metal", 2 if x == 5 else 6)
     return c
 
 def pad(w, h):
@@ -52,9 +52,9 @@ def route_drive():
     for f, t, face in (((4.5,3.5,.25),(11.5,10.5,1),"north"), ((4.5,3.5,15),(11.5,10.5,15.75),"south"), ((.25,3.5,4.5),(1,10.5,11.5),"west"), ((15,3.5,4.5),(15.75,10.5,11.5),"east")):
         b.box(f, t, "andesite", **{face: socket, back[face]: None})
     b.box((1,11,1), (15,15,15), band, up=None, down=R(AC, (1,1,15,15)))                            # control band
-    for q in ((1.5, 6.5), (9.5, 14.5)):
-        b.box((q[0],11,.5), (q[1],15,1), "brass", north=pad, south=None); b.box((q[0],11,15), (q[1],15,15.5), "brass", south=pad, north=None)
-        b.box((.5,11,q[0]), (1,15,q[1]), "brass", west=pad, east=None); b.box((15,11,q[0]), (15.5,15,q[1]), "brass", east=pad, west=None)
+    for q in ((1, 7), (9, 15)):                                                                    # centres 4 and 12, height 13
+        b.box((q[0],10.5,.5), (q[1],15.5,1), "brass", north=pad, south=None); b.box((q[0],10.5,15), (q[1],15.5,15.5), "brass", south=pad, north=None)
+        b.box((.5,10.5,q[0]), (1,15.5,q[1]), "brass", west=pad, east=None); b.box((15,10.5,q[0]), (15.5,15.5,q[1]), "brass", east=pad, west=None)
     for x in (1, 11):                                                                              # four corners; the rail leaves between them
         for z in (1, 11): b.box((x,15,z), (x+4,16,z+4), "metal")
     b.box((1,14.9,1), (15,15,15), None, up=floor)

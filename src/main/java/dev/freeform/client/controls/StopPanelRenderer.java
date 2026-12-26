@@ -31,7 +31,7 @@ public class StopPanelRenderer extends SmartBlockEntityRenderer<StopPanelBlockEn
 	private static final double VIEW_DISTANCE = 16;
 
 	// The screen in pixels, seen from the front: its size, its centre and how far it leans back
-	private static final float SCREEN_WIDTH = 9.5f;
+	private static final float SCREEN_WIDTH = 8.5f;
 	private static final float CENTRE_Y = 11.31f;
 	private static final float CENTRE_Z = 16 - 8.96f;
 	private static final float LEAN = 22.5f;
