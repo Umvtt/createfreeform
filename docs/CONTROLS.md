@@ -52,7 +52,7 @@ Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on
 Sizes, scroll box places and screens follow docs/LOOKS.md and docs/SCREENS.md.
 
 ## Open
-- Smoothness (second row of the speed module, 0 to 10 s until full speed, 0.75 s by default) is stored, shown and passed to `NodeSettings.smoothTicks`; the movement part doesn't use it yet.
+- Smoothness (second row of the speed module, 0 to 10 s until full speed, 0.75 s by default) goes through `NodeSettings.smoothTicks` and counts for the leg that starts at the module. Turns on the spot keep the default.
 - A call button that rides on a build only works while it stands as blocks near a stop. Inside a cabin the stop panel is the right block.
 
 ## Worth a game test (on top of `FeatureTests`)

@@ -92,6 +92,8 @@ public class RoutePlan {
 				node.putInt("Wait", spec.waitTicks());
 			if (spec.speedFactor() != 1)
 				node.putFloat("Speed", spec.speedFactor());
+			if (spec.smoothTicks() != NodeSpec.DEFAULT_SMOOTH)
+				node.putInt("Smooth", spec.smoothTicks());
 			if (spec.cornerRadius() > 0)
 				node.putFloat("Corner", spec.cornerRadius());
 			if (spec.stopName() != null)
@@ -118,7 +120,8 @@ public class RoutePlan {
 			BlockPos at = pos.relative(side);
 			entries.add(new Entry(pos, side, new NodeSpec(new V3(at.getX(), at.getY(), at.getZ()),
 				readTurns(node.getList("Way", Tag.TAG_COMPOUND)), readTurns(node.getList("Spot", Tag.TAG_COMPOUND)),
-				node.getInt("Wait"), node.contains("Speed") ? node.getFloat("Speed") : 1, node.getFloat("Corner"),
+				node.getInt("Wait"), node.contains("Speed") ? node.getFloat("Speed") : 1,
+				node.contains("Smooth") ? node.getInt("Smooth") : NodeSpec.DEFAULT_SMOOTH, node.getFloat("Corner"),
 				node.contains("Stop") ? node.getString("Stop") : null, node.getBoolean("Hold"))));
 		}
 		return new RoutePlan(entries, tag.getBoolean("Loop"));

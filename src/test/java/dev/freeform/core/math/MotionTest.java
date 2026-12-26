@@ -32,7 +32,7 @@ class MotionTest {
 	}
 
 	private static NodeSpec node(double x, double y, double z, List<Turn> way, List<Turn> spot, float radius) {
-		return new NodeSpec(new V3(x, y, z), way, spot, 0, 1, radius, null, false);
+		return new NodeSpec(new V3(x, y, z), way, spot, 0, 1, NodeSpec.DEFAULT_SMOOTH, radius, null, false);
 	}
 
 	private static Order order(int direction, int... halts) {
@@ -107,6 +107,23 @@ class MotionTest {
 		run(motion, order(-1, 0), new Log(), 0.25, 9);
 		same(V3.ZERO, motion.pose().pos());
 		assertTrue(motion.pose().turn().near(Quat.IDENTITY), "going back undoes every turn");
+	}
+
+	/** A quick leg into a very soft one: braking starts early enough, so the speed never drops all at once. */
+	@Test
+	void brakesInTimeForASofterLeg() {
+		Route route = new Route(List.of(NodeSpec.plain(0, 0, 0),
+			new NodeSpec(new V3(40, 0, 0), List.of(), List.of(), 0, 1, 80, 0, null, false), NodeSpec.plain(46, 0, 0)), false);
+		for (int direction : new int[] { 1, -1 }) {
+			Motion motion = new Motion(route, direction > 0 ? 0 : 2);
+			double before = 0;
+			do {
+				motion.step(order(direction, direction > 0 ? 2 : 0), 1, new Log());
+				double drop = before - Math.abs(motion.velocity());
+				assertTrue(drop < 0.06, "speed drops by " + drop);
+				before = Math.abs(motion.velocity());
+			} while (!motion.isResting());
+		}
 	}
 
 	@Test

@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -65,6 +66,12 @@ public class WaypointBlock extends Block implements IBE<WaypointBlockEntity>, IW
 		if (drive == null || drive.runMode() != RunMode.ON_CALL)
 			return;
 		drive.call(drive.nodeAt(pos));
+	}
+
+	/** A signal doesn't pass through it into the modules on its sides. */
+	@Override
+	public boolean shouldCheckWeakPower(BlockState state, SignalGetter level, BlockPos pos, Direction side) {
+		return false;
 	}
 
 	@Override

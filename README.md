@@ -19,7 +19,7 @@ Stick modules on the free sides of a waypoint or the drive.
 |---|---|
 | Turn Module | turns the build around the side it sits on, on the way or on the spot |
 | Wait Module | waits a set time |
-| Speed Module | changes the speed until the next point |
+| Speed Module | changes the speed until the next point, and how softly it starts and stops |
 | Curve Module | rounds the corner |
 | Stop Module | makes the point a stop with a name |
 | Signal Module | gives redstone when the build is there, or holds it until it gets redstone |
