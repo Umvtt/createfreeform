@@ -15,6 +15,6 @@
 
   "freeform.call_button.not_linked": "Not linked to a stop",
   "freeform.call_button.no_route": "The linked route is gone, unfinished or too far away",
-  "freeform.call_button.no_stop": "The linked point has no Stop Module",
+  "freeform.call_button.no_stop": "The linked point is not on this route",
   "freeform.call_button.no_stops": "This route has no stops"
 }
