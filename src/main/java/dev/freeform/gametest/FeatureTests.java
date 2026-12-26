@@ -414,4 +414,35 @@ final class FeatureTests {
 			"It can't be closed at its own drive");
 		helper.succeed();
 	}
+
+	/** One pulse is one trip to the next stop, also if someone changes the route while the build waits on the way. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1600)
+	static void changedRouteDoesNotEndATrip(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.STEP, 128);
+		nameStop(helper, DRIVE, Direction.EAST, "Top");
+		nameStop(helper, END, Direction.EAST, "Bottom");
+		module(helper, FreeformControls.WAIT_MODULE, CORNER, Direction.EAST);
+		helper.startSequence()
+			.thenIdle(30)
+			.thenExecute(() -> helper.setBlock(DRIVE.north(), Blocks.REDSTONE_BLOCK))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 1, "node"))
+			.thenExecute(() -> module(helper, FreeformControls.SPEED_MODULE, DRIVE, Direction.SOUTH))
+			.thenWaitUntil(() -> assertPlacedAt(helper, END))
+			.thenSucceed();
+	}
+
+	/** A build that runs by itself only passes a middle point. Whoever called it there must not wait for ever. */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1600)
+	static void passingAnswersACall(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.CONTINUOUS, 128);
+		helper.startSequence()
+			.thenWaitUntil(() -> build(helper))
+			.thenExecute(() -> {
+				helper.assertTrue(route(helper).call(1), "The call was not taken");
+				helper.assertValueEqual(route(helper).pendingCalls(), List.of(1), "calls");
+			})
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 1, "node"))
+			.thenExecute(() -> helper.assertValueEqual(route(helper).pendingCalls(), List.of(), "calls after it went by"))
+			.thenSucceed();
+	}
 }
