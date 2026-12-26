@@ -4,6 +4,7 @@ import com.simibubi.create.AllSoundEvents;
 
 import dev.freeform.api.RouteHandle;
 import dev.freeform.content.controls.ControlsPackets;
+import dev.freeform.content.controls.RouteLinks;
 import io.netty.buffer.ByteBuf;
 import net.createmod.catnip.net.base.ServerboundPacketPayload;
 import net.createmod.catnip.platform.CatnipServices;
@@ -50,7 +51,7 @@ public record StopPanelCommandPacket(int entityId, BlockPos pos, int node) imple
 		else if (route.stops()
 			.stream()
 			.anyMatch(stop -> stop.node() == node))
-			route.call(node);
+			RouteLinks.call(route, node);
 		else
 			return;
 

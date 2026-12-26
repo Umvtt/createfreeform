@@ -8,6 +8,7 @@ import dev.freeform.api.NodeModule;
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteNode;
 import dev.freeform.api.RouteStop;
+import dev.freeform.content.drive.RouteDriveBlockEntity;
 import dev.freeform.content.module.StopModuleBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -79,9 +80,27 @@ public class RouteLinks {
 		return null;
 	}
 
-	/** Index of a node on the route, or -1. Only stops can be found this way. */
-	public static int indexOf(RouteHandle route, BlockPos nodePos) {
+	/** Index of a node on the route, or -1. */
+	public static int indexOf(RouteHandle route, @Nullable BlockPos nodePos) {
+		if (nodePos == null)
+			return -1;
+		if (route instanceof RouteDriveBlockEntity drive)
+			return drive.indexOf(nodePos);
 		RouteStop stop = stopAt(route, nodePos);
 		return stop == null ? -1 : stop.node();
+	}
+
+	/** True if the build stands still at this node. */
+	public static boolean restsAt(RouteHandle route, int node) {
+		return route.currentNode() == node && switch (route.phase()) {
+		case PLACED, RESTING, WAITING -> true;
+		case MOVING, TURNING, HALTED, NO_ROUTE -> false;
+		};
+	}
+
+	/** Calls the build, unless it is there already: such a call would stay open until the next trip. */
+	public static void call(RouteHandle route, int node) {
+		if (!restsAt(route, node))
+			route.call(node);
 	}
 }

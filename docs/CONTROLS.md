@@ -26,7 +26,7 @@ Turn: more than 180 degrees = a second module on the opposite side (they add up)
 `stop_module` also has `active` (the build is here). `signal_module`'s `powered` means it gives a signal (first two modes) or gets one (the hold modes).
 
 ## Call button (`call_button`)
-- Click a stop (or its node) with the button in hand, then place it, like a Display Link. Or just place it: it links itself to the nearest stop within 16 blocks. Range 128.
+- Click a stop or any point of the route with the button in hand, then place it, like a Display Link. Or just place it: it links itself to the nearest stop (else the nearest point) within 16 blocks. Range 128.
 - Click, or a redstone pulse, does what its box says. The box only shows while you hold a wrench, so a press never opens it by accident:
   call the build here (default) / send it to the next stop / pause and go on / forget all calls.
 - `lit` while its call is waiting or on its way, or while paused in pause mode. `powered` = pressed in.
@@ -55,9 +55,24 @@ Model must fit these, in pixels; "node" side is where it sticks on.
 - `route_sequencer`: full block; `horizontal_facing` is the side with the "screen", the opposite side touches the drive.
 - Tags to write (`data/minecraft/tags/block/mineable/{pickaxe,axe}.json`): all nine blocks, or they drop nothing. Item tooltips are yours as well (`looks.json`).
 
+## Joining (two lines outside this part's folders)
+- `Freeform` constructor, after `FreeformEntityTypes.register()`: `dev.freeform.content.controls.FreeformControls.register();`
+- Client start (`FreeformClient` or a `Dist.CLIENT` mod class): `FreeformControls.registerClient();`
+
 ## Asked of the lead
-1. `RouteHandle.nodeAt(BlockPos nodePos)`: index of a node, -1 if it is not on this route. Lets buttons and signal modules work on any node, not only stops. Until then controls look the node up in `stops()`.
-2. `RouteStop.pos` = the node's own position (we match on it).
-3. If a node gets `stop(null)` and `stop("name")`, the name wins.
-4. `NodeSettings.easing(float blocks)`: distance for speeding up and slowing down around this node. The speed module would get a second row for it ("Smoothness"). Fine to leave for later.
-5. A `call` for the node the build already rests at returns false and does nothing.
+1. A `call` for the node where the build already rests should return false and add nothing. Now it stays in the list until the next trip. Our buttons, panel and sequencer already avoid it, but the drive's own redstone (`call(0)` in on-call mode) does not.
+2. `NodeSettings.easing(float blocks)`: distance for speeding up and slowing down around this node. The speed module would get a second row for it ("Smoothness"). Fine to leave for later.
+3. Two things we rely on: `stopMoving` of the panel runs while the entity still knows its route, and `tickActors()` also runs while the build rests.
+
+## Worth a game test
+1. Every module drops when its node is broken, and can't be placed on the carriage side or the shaft side.
+2. Turn module on top of a waypoint, 90 clockwise: a block north of the carriage ends up east of it.
+3. A powered turn, wait or stop module does nothing; unpowered it works on the next trip.
+4. Signal module on a drive: "while resting" lights a lamp next to it and does not power the drive itself. "Hold until powered" keeps the build until a lever is on.
+5. Two call buttons on an on-call route: press one, its light goes on, the build comes, the light goes off. A redstone pulse does the same.
+6. Sequencer: go to B, wait, go to A, wait, "always": two full rounds. A lever on the sequencer does not power the drive.
+7. Stop panel: glued into the build, it still knows its route after the build turned into blocks somewhere else.
+8. Dedicated server starts (no client classes loaded).
+
+## State
+Compiles in GitHub Actions together with the movement part. The sequencer's step logic has 20 unit tests. Nothing of this part has been tried in the real game yet.

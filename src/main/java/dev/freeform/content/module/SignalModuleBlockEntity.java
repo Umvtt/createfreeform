@@ -75,8 +75,10 @@ public class SignalModuleBlockEntity extends VisitedModuleBlockEntity {
 
 	@Override
 	public void onArrive(NodeVisit visit) {
+		// A build that was standing here as blocks arrives again when it starts to move.
+		boolean wasHere = isBuildHere();
 		super.onArrive(visit);
-		if (mode() != SignalMode.PULSE)
+		if (mode() != SignalMode.PULSE || wasHere)
 			return;
 		pulseTicks = PULSE_TICKS;
 		setPowered(true);

@@ -7,14 +7,14 @@
   "freeform.call_button.pause": "Pause and go on",
   "freeform.call_button.clear_calls": "Forget all calls",
 
-  "freeform.call_button.call_here.description": "Calls the build to the linked stop",
+  "freeform.call_button.call_here.description": "Calls the build to the linked point",
   "freeform.call_button.call_here.description_named": "Calls the build to %1$s",
   "freeform.call_button.next_stop.description": "Sends the build to the next stop",
   "freeform.call_button.pause.description": "Pauses the build, or lets it go on",
   "freeform.call_button.clear_calls.description": "Makes the build forget all calls",
 
-  "freeform.call_button.not_linked": "Not linked to a stop",
+  "freeform.call_button.not_linked": "Not linked to a route",
   "freeform.call_button.no_route": "The linked route is gone, unfinished or too far away",
-  "freeform.call_button.no_stop": "The linked point has no Stop Module",
+  "freeform.call_button.no_stop": "The linked point is not on a finished route",
   "freeform.call_button.no_stops": "This route has no stops"
 }
