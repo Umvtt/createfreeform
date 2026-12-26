@@ -52,14 +52,11 @@ Drive at the top, waypoint diagonally down, waypoint to the left. Stop module on
 Sizes, scroll box places and screens follow docs/LOOKS.md and docs/SCREENS.md.
 
 ## Open
-- Smoothness (second row of the speed module, 0 to 10 s until full speed, 0.75 s by default) goes through `NodeSettings.smoothTicks` and counts for the leg that starts at the module. Turns on the spot keep the default.
 - A call button that rides on a build only works while it stands as blocks near a stop. Inside a cabin the stop panel is the right block.
 
-## Worth a game test (on top of `FeatureTests`)
+## Tests
+`FeatureTests` has the normal use of every block, `ControlsTests` every mistake that was fixed and the smoothness, `SequenceRunnerTest` the sequencer's steps. Still untested:
 1. Every module drops when its node is broken, and can't be placed on the carriage side or the shaft side.
-2. A powered turn, wait or stop module does nothing; unpowered it works on the next trip. A lever on the waypoint itself doesn't switch its modules off.
-3. "Signal while resting" on the drive: on as soon as a carriage stands there, off when it leaves, on again when it comes back, off when someone breaks the carriage. It never powers the drive.
-4. Pulse mode: one pulse per arrival, none when the build sets off for the first time.
-5. Pressing a call button in "keep moving" mode adds no call.
-6. Call button whose waypoint was broken links to another point nearby on the next press.
-7. A lever on the sequencer does not power the drive.
+2. "Signal while resting" on the drive: on as soon as a carriage stands there, off when it leaves, on again when it comes back.
+3. Pulse mode: one pulse per arrival, none when the build sets off for the first time.
+4. A lever on the sequencer does not power the drive.

@@ -103,9 +103,12 @@ public final class FreeformTestHelper extends GameTestHelper {
 
 	// contraptions
 
-	/** Every moving build whose centre is within {@code radius} blocks of the position. */
+	/** Every moving build of this test that touches the box {@code radius} blocks around the position. */
 	public List<AbstractContraptionEntity> contraptionsNear(BlockPos pos, double radius) {
-		return contraptionsNear(getLevel(), absolutePos(pos), radius);
+		AABB own = getBounds().inflate(1);
+		return contraptionsNear(getLevel(), absolutePos(pos), radius).stream()
+			.filter(build -> own.contains(build.position()))
+			.toList();
 	}
 
 	public static List<AbstractContraptionEntity> contraptionsNear(ServerLevel level, BlockPos absolute, double radius) {
