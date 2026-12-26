@@ -107,9 +107,9 @@ final class ControlsTests {
 		BlockPos panel = A.south(3);
 		helper.setBlock(panel, FreeformControls.STOP_PANEL.getDefaultState());
 
-		BlockPos start = new BlockPos(28, 4, 34);
+		BlockPos start = new BlockPos(26, 4, 28);
 		TestRoute other = new TestRoute(helper, 64, start, start.east(9));
-		other.area = box(helper, new BlockPos(24, 1, 26), new BlockPos(46, 20, 46));
+		other.area = box(helper, new BlockPos(22, 1, 22), new BlockPos(40, 20, 36));
 		BlockPos copy = start.south(3);
 		helper.startSequence()
 			.thenIdle(50)
@@ -204,7 +204,10 @@ final class ControlsTests {
 			.thenSucceed();
 	}
 
-	/** Without a drive there is no route that could tell the modules that nothing stops there any more. */
+	/**
+	 * Without its drive a resting build becomes blocks, and the modules still see it. When someone takes it away, no route
+	 * is left to tell them, and they stayed on.
+	 */
 	@GameTest(template = "floor_16x16x16", timeoutTicks = 900)
 	static void modulesGoOffWithoutADrive(FreeformTestHelper helper) {
 		TestRoute route = new TestRoute(helper, 64, A, B).build(RunMode.ON_CALL, PlaceMode.NEVER)
@@ -222,6 +225,12 @@ final class ControlsTests {
 				helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, true);
 			})
 			.thenExecute(() -> helper.destroyBlock(A))
+			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenIdle(50)
+			.thenExecute(() -> {
+				helper.assertBlockProperty(stop, StopModuleBlock.ACTIVE, true);
+				helper.destroyBlock(route.pivot(1));
+			})
 			.thenWaitUntil(() -> {
 				helper.assertBlockProperty(stop, StopModuleBlock.ACTIVE, false);
 				helper.assertBlockProperty(signal, RouteModuleBlock.POWERED, false);
@@ -275,10 +284,10 @@ final class ControlsTests {
 
 		// Mirrored north to south: z counts the other way.
 		BlockPos corner = new BlockPos(1, 2, 4);
-		BlockPos to = new BlockPos(1, 2, 40);
+		BlockPos to = new BlockPos(1, 2, 32);
 		BlockPos start = to.offset(A.getX() - corner.getX(), A.getY() - corner.getY(), corner.getZ() - A.getZ());
 		TestRoute mirrored = new TestRoute(helper, 64, start, start.east(9));
-		mirrored.area = box(helper, new BlockPos(0, 1, 28), new BlockPos(20, 20, 46));
+		mirrored.area = box(helper, new BlockPos(0, 1, 22), new BlockPos(20, 20, 38));
 		helper.startSequence()
 			.thenIdle(10)
 			.thenExecute(() -> {
