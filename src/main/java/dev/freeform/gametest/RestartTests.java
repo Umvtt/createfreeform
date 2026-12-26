@@ -41,16 +41,36 @@ final class RestartTests {
 	}
 
 	private static TestRoute route(FreeformTestHelper helper, int rpm) {
-		TestRoute route = new TestRoute(helper, rpm, helper.relativePos(START), helper.relativePos(END));
+		TestRoute route = new TestRoute(helper, rpm, relative(helper, START), relative(helper, END));
 		route.area = new AABB(Vec3.atLowerCornerOf(START), Vec3.atLowerCornerOf(END)).inflate(8);
 		return route;
+	}
+
+	/** The helper's own relativePos looks the wrong way. */
+	private static BlockPos relative(FreeformTestHelper helper, BlockPos pos) {
+		return pos.subtract(helper.absolutePos(BlockPos.ZERO));
 	}
 
 	private static void keepLoaded(FreeformTestHelper helper) {
 		helper.keepLoaded(helper.getLevel(), START.offset(-32, 0, -32), END.offset(32, 0, 32));
 	}
 
-	@GameTest(template = "empty_16x16x16", timeoutTicks = 4000)
+	private static String describe(TestRoute route) {
+		var problem = route.drive()
+			.getLastAssemblyException();
+		return "drive " + route.handle()
+			.phase() + ", speed " + route.drive()
+				.getSpeed()
+			+ ", calls " + route.handle()
+				.pendingCalls()
+			+ ", builds " + route.builds()
+				.stream()
+				.map(build -> build.phase() + " at " + build.position())
+				.toList()
+			+ ", problem " + (problem == null ? "none" : problem.component.getString());
+	}
+
+	@GameTest(template = "empty_16x16x16", timeoutTicks = 1500)
 	static void phase1SaveWhileItMoves(FreeformTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		keepLoaded(helper);
@@ -72,7 +92,7 @@ final class RestartTests {
 			})
 			.thenWaitUntil(() -> helper.assertTrue(level.getEntitiesOfClass(FreeformContraptionEntity.class, route.area)
 				.stream()
-				.anyMatch(build -> build.getX() > START.getX() + 6), "not far enough yet"))
+				.anyMatch(build -> build.getX() > START.getX() + 6), "not far enough yet: " + describe(route)))
 			.thenExecute(() -> {
 				route.assertNothingLost();
 				level.getServer()
