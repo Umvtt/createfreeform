@@ -1,0 +1,52 @@
+{
+  "block.freeform.turn_module": "Turn Module",
+  "block.freeform.wait_module": "Wait Module",
+  "block.freeform.speed_module": "Speed Module",
+  "block.freeform.curve_module": "Curve Module",
+  "block.freeform.stop_module": "Stop Module",
+  "block.freeform.signal_module": "Signal Module",
+
+  "create.freeform.route_link.set": "Stop selected, now place the block",
+  "create.freeform.route_link.clear": "Selection cleared",
+  "create.freeform.route_link.success": "Linked to the selected stop",
+  "create.freeform.route_link.too_far": "Too far from the selected stop",
+
+  "freeform.module.switched_off": "Switched off by redstone",
+  "freeform.module.no_node": "Not on a route",
+
+  "freeform.module.turn.label": "Turn",
+  "freeform.module.turn.on_the_way_clockwise": "On the way \u27f3",
+  "freeform.module.turn.on_the_way_counter_clockwise": "On the way \u27f2",
+  "freeform.module.turn.on_the_spot_clockwise": "On the spot \u27f3",
+  "freeform.module.turn.on_the_spot_counter_clockwise": "On the spot \u27f2",
+  "freeform.module.turn.description": "Turns the build %1$s %2$s",
+  "freeform.module.turn.on_the_way_clockwise.sentence": "clockwise on the way here",
+  "freeform.module.turn.on_the_way_counter_clockwise.sentence": "counter-clockwise on the way here",
+  "freeform.module.turn.on_the_spot_clockwise.sentence": "clockwise once it is here",
+  "freeform.module.turn.on_the_spot_counter_clockwise.sentence": "counter-clockwise once it is here",
+
+  "freeform.module.wait.label": "Waiting time",
+  "freeform.module.wait.description": "The build waits here for %1$s",
+
+  "freeform.module.speed.label": "Speed from here on",
+  "freeform.module.speed.row": "Speed",
+  "freeform.module.speed.description": "Goes to the next point at %1$s speed",
+
+  "freeform.module.curve.label": "Corner radius in blocks",
+  "freeform.module.curve.row": "Blocks",
+  "freeform.module.curve.description": "Rounds this corner, radius %1$s blocks",
+
+  "freeform.module.stop.description": "Stop: %1$s",
+  "freeform.module.stop.unnamed": "Stop without a name",
+  "freeform.gui.stop_name.title": "Name of this stop",
+
+  "freeform.module.signal.label": "Redstone",
+  "freeform.module.signal.while_resting": "Signal while the build is here",
+  "freeform.module.signal.pulse": "Pulse when the build comes by",
+  "freeform.module.signal.hold_until_powered": "Hold the build until powered",
+  "freeform.module.signal.hold_while_powered": "Hold the build while powered",
+  "freeform.module.signal.while_resting.description": "Gives a signal while the build is here",
+  "freeform.module.signal.pulse.description": "Gives a short pulse when the build arrives or passes",
+  "freeform.module.signal.hold_until_powered.description": "Holds the build here until it gets a signal",
+  "freeform.module.signal.hold_while_powered.description": "Holds the build here as long as it gets a signal"
+}
