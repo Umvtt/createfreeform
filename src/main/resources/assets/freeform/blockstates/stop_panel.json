@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "freeform:block/stop_panel/block"
+  },
+  "facing=east": {
+   "model": "freeform:block/stop_panel/block",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "freeform:block/stop_panel/block",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "freeform:block/stop_panel/block",
+   "y": 270
+  }
+ }
+}

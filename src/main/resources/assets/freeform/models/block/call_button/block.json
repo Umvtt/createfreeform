@@ -1,0 +1,43 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "0": "freeform:block/call_button",
+  "particle": "create:block/andesite_casing"
+ },
+ "elements": [
+  {
+   "from": [4, 0, 3],
+   "to": [12, 2, 13],
+   "faces": {
+    "north": {"uv": [1, 8, 5, 9], "texture": "#0"},
+    "east": {"uv": [10.5, 7, 15.5, 8], "texture": "#0"},
+    "south": {"uv": [1, 8, 5, 9], "texture": "#0"},
+    "west": {"uv": [10.5, 7, 15.5, 8], "texture": "#0"},
+    "up": {"uv": [0, 0, 4, 5], "texture": "#0"},
+    "down": {"uv": [4, 0, 8, 5], "texture": "#0"}
+   }
+  },
+  {
+   "from": [5, 2, 5],
+   "to": [11, 3, 11],
+   "faces": {
+    "north": {"uv": [13, 8, 16, 8.5], "texture": "#0"},
+    "east": {"uv": [13, 8, 16, 8.5], "texture": "#0"},
+    "south": {"uv": [13, 8, 16, 8.5], "texture": "#0"},
+    "west": {"uv": [13, 8, 16, 8.5], "texture": "#0"},
+    "up": {"uv": [1, 5, 4, 8], "texture": "#0"}
+   }
+  },
+  {
+   "from": [6, 3, 6],
+   "to": [10, 5, 10],
+   "faces": {
+    "north": {"uv": [9, 8, 11, 9], "texture": "#0"},
+    "east": {"uv": [9, 8, 11, 9], "texture": "#0"},
+    "south": {"uv": [9, 8, 11, 9], "texture": "#0"},
+    "west": {"uv": [9, 8, 11, 9], "texture": "#0"},
+    "up": {"uv": [10.5, 5, 12.5, 7], "texture": "#0"}
+   }
+  }
+ ]
+}
