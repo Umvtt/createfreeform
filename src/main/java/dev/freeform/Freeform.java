@@ -8,6 +8,10 @@ import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 
+import dev.freeform.registry.FreeformBlockEntities;
+import dev.freeform.registry.FreeformBlocks;
+import dev.freeform.registry.FreeformContraptionTypes;
+import dev.freeform.registry.FreeformEntityTypes;
 import dev.freeform.registry.FreeformTabs;
 import net.createmod.catnip.lang.FontHelper;
 import net.minecraft.network.chat.Component;
@@ -34,6 +38,10 @@ public class Freeform {
 		REGISTRATE.registerEventListeners(modBus);
 		FreeformTabs.register(modBus);
 		REGISTRATE.setCreativeTab(FreeformTabs.MAIN);
+		FreeformContraptionTypes.register(modBus);
+		FreeformBlocks.register();
+		FreeformBlockEntities.register();
+		FreeformEntityTypes.register();
 	}
 
 	public static ResourceLocation id(String path) {
