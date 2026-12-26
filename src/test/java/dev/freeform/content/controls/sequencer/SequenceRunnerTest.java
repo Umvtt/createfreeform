@@ -336,7 +336,8 @@ class SequenceRunnerTest {
 	/** Every change of the step is sent to all players nearby. */
 	@Test
 	void standingAtTheStopDoesNotFlickerThroughTheSteps() {
-		runner.setProgram(List.of(step(StepType.GO_TO, route.currentNode()), step(StepType.REPEAT, 0)), StartMode.ALWAYS);
+		route.nodes.put(0, route.current);
+		runner.setProgram(List.of(step(StepType.GO_TO), step(StepType.REPEAT, 0)), StartMode.ALWAYS);
 		tick();
 		int shown = runner.currentStep();
 		for (int i = 0; i < 10; i++) {
