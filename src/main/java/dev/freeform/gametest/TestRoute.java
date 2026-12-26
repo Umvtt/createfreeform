@@ -286,8 +286,11 @@ final class TestRoute {
 
 	/** What the route is doing, for messages. */
 	String describe() {
-		if (!(helper.getBlockEntity(drivePos()) instanceof RouteDriveBlockEntity drive))
-			return "no drive";
+		if (!(helper.getLevel()
+			.getBlockEntity(helper.absolutePos(drivePos())) instanceof RouteDriveBlockEntity drive))
+			return "no drive, builds at " + builds().stream()
+				.map(this::where)
+				.toList();
 		var problem = drive.getLastAssemblyException();
 		return drive.phase() + " at " + drive.currentNode() + ", heading for " + drive.targetNode() + ", speed "
 			+ drive.getSpeed() + ", calls " + drive.pendingCalls() + ", builds " + builds().stream()

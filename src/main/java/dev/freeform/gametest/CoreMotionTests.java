@@ -165,7 +165,11 @@ final class CoreMotionTests {
 			// A new drive in the same place takes it over, and it goes on.
 			.thenExecute(() -> helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState()
 				.setValue(RouteDriveBlock.FACING, Direction.UP)))
-			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
+			.thenWaitUntil(() -> assertPlacedAt(helper, END))
+			// It has joined the old route, so it can go back too.
+			.thenExecute(() -> route(helper).call(0))
+			.thenIdle(20)
+			.thenWaitUntil(() -> assertPlacedAt(helper, DRIVE))
 			.thenSucceed();
 	}
 

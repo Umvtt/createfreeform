@@ -292,9 +292,31 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (buildId != null && !buildId.equals(entity.getUUID()))
 			return false;
 		build = entity;
+		if (buildId == null)
+			rejoin(entity.plan());
 		buildId = entity.getUUID();
-		sendData();
+		notifyUpdate();
 		return true;
+	}
+
+	/** A new drive in the place of a broken one: links up with what is left of the route its build is on. */
+	private void rejoin(@Nullable RoutePlan old) {
+		if (old == null || !links.isEmpty())
+			return;
+		for (int i = 1; i < old.size(); i++) {
+			LinkedNode first = LinkedNode.at(level, old.entry(i)
+				.pos());
+			if (first == null || first == this || first.previousNode() != null
+				|| LinkedNode.checkLink(this, first) != null)
+				continue;
+			LinkedNode.link(this, first);
+			break;
+		}
+		LinkedNode last = LinkedNode.at(level, old.entry(old.size() - 1)
+			.pos());
+		if (old.isLoop() && last != null && last != this && last.nextNode() == null
+			&& LinkedNode.checkLink(last, this) == null)
+			LinkedNode.link(last, this);
 	}
 
 	/** True if this is an old copy of a build that stands as blocks by now, or moves on under another id. */
