@@ -25,6 +25,9 @@ public interface RouteHandle {
 
 	List<RouteStop> stops();
 
+	/** The index of a drive or waypoint on this route, or -1. */
+	int nodeAt(BlockPos nodePos);
+
 	/** Adds a node to the list of calls. False if it is not on the route or already called. */
 	boolean call(int node);
 

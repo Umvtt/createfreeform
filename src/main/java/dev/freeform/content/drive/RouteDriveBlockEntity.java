@@ -10,6 +10,7 @@ import com.simibubi.create.api.contraption.transformable.TransformableBlockEntit
 import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions;
 import com.simibubi.create.content.contraptions.StructureTransform;
+import com.simibubi.create.content.contraptions.data.ContraptionSyncLimiting;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
@@ -197,6 +198,10 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 			return;
 		}
 		lastException = null;
+		if (contraption.writeNBT(level.registryAccess(), true).sizeInBytes() > ContraptionSyncLimiting.LIMIT * 4L) {
+			fail(Freeform.text("problem.too_much_data"));
+			return;
+		}
 		contraption.removeBlocksFromWorld(level, BlockPos.ZERO);
 		build = FreeformContraptionEntity.create(level, contraption, worldPosition, plan, node, brain, getSpeed());
 		buildId = build.getUUID();
@@ -336,13 +341,6 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	}
 
 	@Override
-	public void remove() {
-		if (level != null && !level.isClientSide && build != null && !build.isRemoved())
-			build.disassemble();
-		super.remove();
-	}
-
-	@Override
 	public void destroy() {
 		super.destroy();
 		if (!level.isClientSide)
@@ -366,8 +364,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		return plan;
 	}
 
-	/** The index of a waypoint on this route, or -1. */
-	public int indexOf(BlockPos nodePos) {
+	@Override
+	public int nodeAt(BlockPos nodePos) {
 		RoutePlan plan = activePlan();
 		return plan == null ? -1 : plan.indexOf(nodePos);
 	}
@@ -413,7 +411,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	public int currentNode() {
 		if (build != null)
 			return build.currentNode();
-		return Math.max(0, indexOf(restNode));
+		return Math.max(0, nodeAt(restNode));
 	}
 
 	@Override
