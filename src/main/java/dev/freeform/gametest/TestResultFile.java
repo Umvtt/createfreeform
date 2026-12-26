@@ -76,6 +76,33 @@ final class TestResultFile implements TestReporter {
 		return line;
 	}
 
+	/** For tests that don't run as game tests, like those of the client. */
+	static void begin(int expected) {
+		try {
+			Files.deleteIfExists(FILE);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		JsonObject line = line("start");
+		line.addProperty("expected", expected);
+		write(line);
+	}
+
+	/** @param error null if it passed */
+	static void result(String name, String error) {
+		JsonObject line = line("test");
+		line.addProperty("name", name);
+		line.addProperty("passed", error == null);
+		line.addProperty("required", true);
+		if (error != null)
+			line.addProperty("error", error);
+		write(line);
+	}
+
+	static void end() {
+		write(line("finish"));
+	}
+
 	/** A measurement for the result page. */
 	static void note(String text) {
 		JsonObject line = line("note");

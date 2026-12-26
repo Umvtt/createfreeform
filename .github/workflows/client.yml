@@ -1,0 +1,75 @@
+name: Real player
+
+# Starts the real game on a screen that nobody sees. A player stands on moving builds; pictures are kept.
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/client.yml, src/main/java/dev/freeform/**, src/main/resources/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          add-job-summary: never
+
+      - name: Screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libopenal1 >/dev/null
+
+      - name: Play
+        id: play
+        timeout-minutes: 25
+        env:
+          FREEFORM_CLIENT_TEST: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          chmod +x gradlew
+          mkdir -p ci-logs run/config
+          printf '%s\n' 'onboardAccessibility:false' 'pauseOnLostFocus:false' 'tutorialStep:none' 'renderDistance:6' 'simulationDistance:6' 'maxFps:30' 'graphicsMode:0' 'soundCategory_master:0.0' 'narrator:0' > run/options.txt
+          printf '%s\n' 'earlyWindowControl = false' > run/config/fml.toml
+          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient --console=plain 2>&1 | tee ci-logs/client.log
+
+      - name: Result
+        if: ${{ !cancelled() && steps.play.outcome != 'skipped' }}
+        run: python3 tools/ci_summary.py tests run/gametest-results.jsonl ci-logs/client.log --title "Real player"
+
+      - name: Upload pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-player
+          path: |
+            ci-logs/
+            run/screenshots/
+            run/logs/latest.log
+            run/crash-reports/
+            run/gametest-results.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
