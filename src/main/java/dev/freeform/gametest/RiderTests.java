@@ -78,7 +78,7 @@ final class RiderTests {
 			.thenIdle(20)
 			.thenExecute(() -> route.handle()
 				.call(1))
-			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet"))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet: " + route.describe()))
 			.thenIdle(10)
 			.thenExecute(() -> {
 				FreeformContraptionEntity build = route.movingBuild();
@@ -118,7 +118,7 @@ final class RiderTests {
 			.thenExecute(() -> route.handle()
 				.call(1))
 			.thenWaitUntil(() -> helper.assertTrue(cow.getVehicle() == route.movingBuild(), "the cow is not on board"))
-			.thenWaitUntil(() -> helper.assertTrue(route.build() == null, "still moving"))
+			.thenWaitUntil(() -> helper.assertTrue(route.build() == null, "still moving: " + route.describe()))
 			.thenExecute(() -> {
 				helper.assertTrue(cow.isPassenger(), "the cow lost its seat");
 				Vec3 off = cow.position()

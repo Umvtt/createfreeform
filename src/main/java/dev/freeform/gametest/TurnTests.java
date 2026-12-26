@@ -116,7 +116,7 @@ final class TurnTests {
 		helper.startSequence()
 			.thenExecute(() -> route.handle()
 				.call(1))
-			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet"))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet: " + route.describe()))
 			.thenIdle(80)
 			.thenExecute(() -> {
 				route.movingBuild();
@@ -137,7 +137,7 @@ final class TurnTests {
 		helper.startSequence()
 			.thenExecute(() -> route.handle()
 				.call(1))
-			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet"))
+			.thenWaitUntil(() -> helper.assertTrue(end.arrived == 1, "not there yet: " + route.describe()))
 			.thenIdle(60)
 			.thenExecute(() -> {
 				helper.assertBlockPresent(FreeformBlocks.WAYPOINT.get(), route.nodes.get(1));
