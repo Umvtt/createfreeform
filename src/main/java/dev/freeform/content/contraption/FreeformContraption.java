@@ -37,6 +37,8 @@ public class FreeformContraption extends TranslatingContraption {
 		if (!searchMovedStructure(level, carriage, null))
 			return false;
 		startMoving(level);
+		// Create does this once the entity exists, but the drive already asks for the size before that.
+		storage.initialize();
 		return !blocks.isEmpty();
 	}
 
