@@ -36,7 +36,7 @@ class MotionTest {
 	}
 
 	private static Order order(int direction, int... halts) {
-		return new Order(0.25, 9, 90, direction, 15, k -> {
+		return new Order(0.25, 1, 9, 90, direction, 15, k -> {
 			for (int h : halts)
 				if (h == k)
 					return true;
@@ -144,7 +144,7 @@ class MotionTest {
 		for (int i = 0; i < 60; i++)
 			motion.step(order(1, 1), 1, new Log());
 		for (int i = 0; i < 40; i++)
-			motion.step(new Order(0, 0, 90, 1, 15, k -> k == 1), 1, new Log());
+			motion.step(new Order(0, 1, 0, 90, 1, 15, k -> k == 1), 1, new Log());
 		assertEquals(0, motion.velocity());
 		run(motion, order(1, 1), new Log(), 0.25, 0);
 		same(new V3(0, 50, 0), motion.pose().pos());

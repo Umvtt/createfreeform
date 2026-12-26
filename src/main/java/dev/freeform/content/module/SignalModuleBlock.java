@@ -45,7 +45,8 @@ public class SignalModuleBlock extends RouteModuleBlock<SignalModuleBlockEntity>
 
 	@Override
 	protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
-		if (!state.getValue(POWERED))
+		// Not into the node: a signal on the drive means something else there.
+		if (!state.getValue(POWERED) || side == state.getValue(FACING))
 			return 0;
 		SignalModuleBlockEntity be = getBlockEntity(level, pos);
 		return be != null && be.mode().output ? 15 : 0;

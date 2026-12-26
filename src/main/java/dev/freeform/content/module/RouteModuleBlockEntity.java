@@ -2,6 +2,8 @@ package dev.freeform.content.module;
 
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 
@@ -21,6 +23,30 @@ public abstract class RouteModuleBlockEntity extends SmartBlockEntity implements
 
 	protected RouteModuleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
+	}
+
+	/** A printed schematic can bring the switches along as they were when it was saved. */
+	@Override
+	public void initialize() {
+		super.initialize();
+		if (level != null && !level.isClientSide)
+			refreshState();
+	}
+
+	/** Server side. Brings the block state in line with what is really going on. */
+	protected void refreshState() {
+		setPowered(RouteModuleBlock.hasSignal(getBlockState(), level, worldPosition));
+	}
+
+	protected void setPowered(boolean powered) {
+		if (level != null && getBlockState().getValue(RouteModuleBlock.POWERED) != powered)
+			level.setBlockAndUpdate(worldPosition, getBlockState().setValue(RouteModuleBlock.POWERED, powered));
+	}
+
+	/** The key of why this module can't do anything at this node, or null if it can. */
+	@Nullable
+	protected String uselessBecause(RouteNode node) {
+		return null;
 	}
 
 	protected Direction side() {
@@ -62,7 +88,13 @@ public abstract class RouteModuleBlockEntity extends SmartBlockEntity implements
 			ControlsLang.translate("module.switched_off")
 				.style(ChatFormatting.GOLD)
 				.forGoggles(tooltip, 1);
-		if (level != null && !(level.getBlockEntity(attachedNode()) instanceof RouteNode))
+		if (level != null && level.getBlockEntity(attachedNode()) instanceof RouteNode node) {
+			String problem = uselessBecause(node);
+			if (problem != null)
+				ControlsLang.translate("module.useless." + problem)
+					.style(ChatFormatting.GOLD)
+					.forGoggles(tooltip, 1);
+		} else
 			ControlsLang.translate("module.no_node")
 				.style(ChatFormatting.RED)
 				.forGoggles(tooltip, 1);

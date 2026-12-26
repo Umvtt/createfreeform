@@ -38,6 +38,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -278,5 +281,38 @@ final class FeatureTests {
 				rounds[0]++;
 		});
 		helper.succeedWhen(() -> helper.assertTrue(rounds[0] >= 2, "Only " + rounds[0] + " rounds"));
+	}
+
+	/** Create itself can crash the server when an entity's centre lies exactly on a block's centre (its issue 10218). */
+	@GameTest(template = "empty_48x32x48", timeoutTicks = 1200)
+	static void thingsExactlyInTheMiddleOfABlock(FreeformTestHelper helper) {
+		buildLift(helper, RunMode.ON_CALL, 128);
+		helper.startSequence()
+			.thenIdle(30)
+			.thenExecute(() -> route(helper).call(2))
+			.thenWaitUntil(() -> build(helper))
+			.thenIdle(40)
+			.thenExecute(() -> route(helper).setHalted(true))
+			.thenIdle(20)
+			.thenExecute(() -> {
+				FreeformContraptionEntity build = build(helper);
+				for (BlockPos block : new BlockPos[] { new BlockPos(0, 1, 0), new BlockPos(1, 1, 1), new BlockPos(0, 2, 0),
+					new BlockPos(-1, 1, 0) }) {
+					Vec3 centre = build.toGlobalVector(Vec3.atCenterOf(block), 1);
+					for (Vec3 motion : new Vec3[] { Vec3.ZERO, new Vec3(0, -0.2, 0), new Vec3(0.1, 0, 0) }) {
+						ItemEntity item = new ItemEntity(helper.getLevel(), 0, 0, 0, new ItemStack(Items.STICK));
+						item.setNoGravity(true);
+						item.setPos(centre.subtract(0, item.getBbHeight() / 2, 0));
+						item.setDeltaMovement(motion);
+						item.setNeverPickUp();
+						helper.getLevel()
+							.addFreshEntity(item);
+					}
+				}
+			})
+			.thenIdle(40)
+			.thenExecute(() -> route(helper).setHalted(false))
+			.thenWaitUntil(() -> assertPlacedAt(helper, END))
+			.thenSucceed();
 	}
 }

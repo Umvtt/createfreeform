@@ -8,6 +8,7 @@ import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 import dev.freeform.Freeform;
+import dev.freeform.FreeformConfig;
 import dev.freeform.api.RouteNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -15,8 +16,6 @@ import net.minecraft.world.level.Level;
 
 /** Walks from the drive along the links and reads every node. */
 public class RouteReader {
-	public static final int MAX_NODES = 256;
-
 	/** Exactly one of the two is set. */
 	public record Result(@Nullable RoutePlan plan, @Nullable Component problem) {
 		static Result problem(String key, Object... args) {
@@ -29,6 +28,7 @@ public class RouteReader {
 		Set<BlockPos> seen = new HashSet<>();
 		BlockPos pos = drivePos;
 		boolean loop = false;
+		int maxPoints = FreeformConfig.MAX_POINTS.get();
 		while (pos != null) {
 			if (!level.isLoaded(pos))
 				return Result.problem("not_loaded", pos.getX(), pos.getY(), pos.getZ());
@@ -38,8 +38,8 @@ public class RouteReader {
 				loop = pos.equals(drivePos);
 				break;
 			}
-			if (entries.size() >= MAX_NODES)
-				return Result.problem("too_long", MAX_NODES);
+			if (entries.size() >= maxPoints)
+				return Result.problem("too_long", maxPoints);
 			entries.add(new RoutePlan.Entry(pos.immutable(), node.carriageSide(), NodeConfig.read(level, node)));
 			pos = node.nextNode();
 		}

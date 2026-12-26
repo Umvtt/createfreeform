@@ -58,6 +58,11 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	private FreeformContraptionEntity build;
 	@Nullable
 	private UUID buildId;
+	/** The last build that became blocks. After a crash an old copy of it can come back. */
+	@Nullable
+	private UUID placedId;
+	/** The way the shaft last turned: 1, -1, or 0 if it never did. */
+	private int lastWay;
 	/** Set by a hand, a change of speed or redstone. Without it a build in the making would run off. */
 	private boolean armed;
 	/** Where the build stands while it is made of blocks. */
@@ -264,6 +269,18 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		return true;
 	}
 
+	/** True if this is an old copy of a build that stands as blocks by now, or moves on under another id. */
+	public boolean isLeftover(FreeformContraptionEntity entity) {
+		if (!entity.getUUID().equals(placedId))
+			return false;
+		if (buildId != null)
+			return !buildId.equals(placedId);
+		// Only if the blocks are really there. They could be the part that was not saved.
+		RoutePlan plan = plan(false);
+		int node = plan == null ? -1 : plan.indexOf(restNode);
+		return node != -1 && hasCarriage(plan, node);
+	}
+
 	/** The build became blocks again, at a node or somewhere on the way (then {@code node} is -1). */
 	public void buildPlaced(FreeformContraptionEntity entity, RouteBrain state, int node, boolean keepRunning) {
 		if (buildId != null && !buildId.equals(entity.getUUID()))
@@ -273,6 +290,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		brain.placeRequested = false;
 		build = null;
 		buildId = null;
+		placedId = entity.getUUID();
 		if (plan != null && node != -1)
 			restNode = plan.entry(node).pos();
 		armed = keepRunning && node != -1;
@@ -300,10 +318,13 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (speed != 0) {
 			armed = true;
 			cooldown = 0;
+			// Not from the speed before: a shaft that is turned around stands still in between.
+			int way = speed > 0 ? 1 : -1;
 			if (build == null)
 				brain.faceForward(speed > 0);
-			else if (previous != 0 && Math.signum(previous) != Math.signum(speed))
+			else if (lastWay != 0 && way != lastWay)
 				build.reverse();
+			lastWay = way;
 		}
 	}
 
@@ -505,6 +526,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		links.transform(transform);
 		restNode = worldPosition;
 		buildId = null;
+		placedId = null;
 		notifyUpdate();
 	}
 
@@ -517,6 +539,9 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		tag.putBoolean("Armed", armed);
 		if (buildId != null)
 			tag.putUUID("Build", buildId);
+		if (placedId != null)
+			tag.putUUID("Placed", placedId);
+		tag.putByte("LastWay", (byte) lastWay);
 		AssemblyException.write(tag, registries, lastException);
 	}
 
@@ -534,6 +559,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		restNode = worldPosition.offset(BlockPos.of(tag.getLong("RestNode")));
 		armed = tag.getBoolean("Armed");
 		buildId = tag.hasUUID("Build") ? tag.getUUID("Build") : null;
+		placedId = tag.hasUUID("Placed") ? tag.getUUID("Placed") : null;
+		lastWay = Integer.signum(tag.getByte("LastWay"));
 		lastException = AssemblyException.read(tag, registries);
 		planTime = Long.MIN_VALUE;
 		if (clientPacket && hasLevel() && links.refreshRail(this))
