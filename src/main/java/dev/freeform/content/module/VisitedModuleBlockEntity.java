@@ -65,8 +65,11 @@ public abstract class VisitedModuleBlockEntity extends RouteModuleBlockEntity {
 		}
 
 		RouteHandle route = RouteHandle.ofNode(level, nodePos);
-		if (route == null)
+		if (route == null) {
+			if (RouteLinks.hasNoDrive(level, nodePos))
+				setBuildHere(false);
 			return;
+		}
 		boolean lastHere = route.currentNode() == RouteLinks.indexOf(route, nodePos);
 		switch (route.phase()) {
 		case RESTING, WAITING -> setBuildHere(lastHere);

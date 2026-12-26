@@ -48,9 +48,18 @@ public record SequenceStep(StepType type, int value, String stopName, @Nullable 
 		return new SequenceStep(type, type.defaultValue, "", null);
 	}
 
-	public static SequenceStep goTo(RouteStop stop, BlockPos sequencerPos) {
-		return new SequenceStep(StepType.GO_TO, 0, stop.name(), stop.pos()
+	/** @param stops all stops of the route */
+	public static SequenceStep goTo(RouteStop stop, List<RouteStop> stops, BlockPos sequencerPos) {
+		// A stop without a name shows its place in the list, which can be another one tomorrow
+		boolean numbered = stop.name()
+			.equals(String.valueOf(stops.indexOf(stop) + 1));
+		return new SequenceStep(StepType.GO_TO, 0, numbered ? "" : stop.name(), stop.pos()
 			.subtract(sequencerPos));
+	}
+
+	/** For stops that have a name. */
+	public static SequenceStep goTo(RouteStop stop, BlockPos sequencerPos) {
+		return goTo(stop, List.of(), sequencerPos);
 	}
 
 	public SequenceStep withValue(int newValue) {

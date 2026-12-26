@@ -124,7 +124,7 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 			return;
 		List<RouteStop> stops = be.getStops();
 		steps.add(selected + 1,
-			stops.isEmpty() ? SequenceStep.of(StepType.WAIT) : SequenceStep.goTo(stops.get(0), be.getBlockPos()));
+			stops.isEmpty() ? SequenceStep.of(StepType.WAIT) : SequenceStep.goTo(stops.get(0), stops, be.getBlockPos()));
 		select(selected + 1);
 	}
 
@@ -237,7 +237,7 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 
 		ScrollInput input = new SelectionScrollInput(x, y, 94, 18).forOptions(options)
 			.calling(state -> steps.set(index,
-				state < stops.size() ? SequenceStep.goTo(stops.get(state), be.getBlockPos()) : step))
+				state < stops.size() ? SequenceStep.goTo(stops.get(state), stops, be.getBlockPos()) : step))
 			.titled(ControlsLang.component("gui.sequencer.step.go_to.value"))
 			.setState(current == null ? stops.size() : stops.indexOf(current));
 		if (stops.isEmpty())
@@ -253,7 +253,7 @@ public class RouteSequencerScreen extends AbstractSimiScreen {
 	private void changeType(int row, StepType type) {
 		List<RouteStop> stops = be.getStops();
 		steps.set(firstStep + row,
-			type == StepType.GO_TO && !stops.isEmpty() ? SequenceStep.goTo(stops.get(0), be.getBlockPos())
+			type == StepType.GO_TO && !stops.isEmpty() ? SequenceStep.goTo(stops.get(0), stops, be.getBlockPos())
 				: SequenceStep.of(type));
 		initValue(row);
 	}
