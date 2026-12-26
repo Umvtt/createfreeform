@@ -261,7 +261,7 @@ final class ClientTests {
 			i++;
 		}
 		var creates = List.of(AllBlocks.ANDESITE_CASING, AllBlocks.BRASS_CASING, AllBlocks.GEARBOX,
-			AllBlocks.MECHANICAL_BEARING, AllBlocks.SEQUENCED_GEARSHIFT, AllBlocks.STOCKPILE_SWITCH);
+			AllBlocks.MECHANICAL_BEARING, AllBlocks.SEQUENCED_GEARSHIFT, AllBlocks.THRESHOLD_SWITCH);
 		for (int k = 0; k < i; k++)
 			level.setBlockAndUpdate(new BlockPos(-200 + k * 2, GROUND + 1, -199), creates.get(k % creates.size())
 				.getDefaultState());
