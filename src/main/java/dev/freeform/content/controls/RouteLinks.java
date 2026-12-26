@@ -79,9 +79,8 @@ public class RouteLinks {
 		return null;
 	}
 
-	/** Index of a node on the route, or -1. Only stops can be found this way. */
-	public static int indexOf(RouteHandle route, BlockPos nodePos) {
-		RouteStop stop = stopAt(route, nodePos);
-		return stop == null ? -1 : stop.node();
+	/** Index of a node on the route, or -1. */
+	public static int indexOf(RouteHandle route, @Nullable BlockPos nodePos) {
+		return nodePos == null ? -1 : route.nodeAt(nodePos);
 	}
 }
