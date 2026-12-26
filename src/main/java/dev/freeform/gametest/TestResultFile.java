@@ -76,6 +76,13 @@ final class TestResultFile implements TestReporter {
 		return line;
 	}
 
+	/** A measurement for the result page. */
+	static void note(String text) {
+		JsonObject line = line("note");
+		line.addProperty("text", text);
+		write(line);
+	}
+
 	private static JsonObject line(String event) {
 		JsonObject line = new JsonObject();
 		line.addProperty("event", event);

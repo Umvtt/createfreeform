@@ -1,0 +1,68 @@
+name: Server load
+
+# Measures how much time moving builds take on a server.
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/load.yml, src/main/java/dev/freeform/gametest/LoadTests.java]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUN_DIR: run/gametest
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          add-job-summary: never
+
+      - name: Measure
+        id: gametests
+        timeout-minutes: 30
+        env:
+          FREEFORM_LOAD: '1'
+        run: |
+          chmod +x gradlew
+          mkdir -p ci-logs
+          ./gradlew runGameTestServer --console=plain 2>&1 | tee ci-logs/load.log
+
+      - name: Result
+        if: ${{ !cancelled() && steps.gametests.outcome != 'skipped' }}
+        run: python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/load.log --title "Server load"
+
+      - name: Upload logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-logs
+          path: |
+            ci-logs/
+            run/**/logs/
+            run/**/crash-reports/
+            run/**/gametest-results.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
