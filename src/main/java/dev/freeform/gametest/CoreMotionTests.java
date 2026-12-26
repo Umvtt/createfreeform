@@ -25,13 +25,13 @@ import net.minecraft.world.phys.Vec3;
 
 /** The core on a real server: one build that goes diagonally down and then sideways, and comes back. */
 final class CoreMotionTests {
-	private static final BlockPos DRIVE = new BlockPos(6, 24, 6);
-	private static final BlockPos CORNER = new BlockPos(26, 5, 6);
-	private static final BlockPos END = new BlockPos(26, 5, 28);
+	static final BlockPos DRIVE = new BlockPos(6, 24, 6);
+	static final BlockPos CORNER = new BlockPos(26, 5, 6);
+	static final BlockPos END = new BlockPos(26, 5, 28);
 
 	private CoreMotionTests() {}
 
-	private static void buildLift(FreeformTestHelper helper, RunMode mode, int rpm) {
+	static void buildLift(FreeformTestHelper helper, RunMode mode, int rpm) {
 		helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState()
 			.setValue(RouteDriveBlock.FACING, Direction.UP));
 		for (BlockPos pos : new BlockPos[] { CORNER, END })
@@ -52,25 +52,25 @@ final class CoreMotionTests {
 		helper.placeMotor(DRIVE.below(), Direction.UP, rpm);
 	}
 
-	private static void link(FreeformTestHelper helper, BlockPos from, BlockPos to) {
+	static void link(FreeformTestHelper helper, BlockPos from, BlockPos to) {
 		Component problem = LinkedNode.link(helper.getLevel(), helper.absolutePos(from), helper.absolutePos(to));
 		helper.assertTrue(problem == null, "Can't link: " + (problem == null ? "" : problem.getString()));
 	}
 
-	private static RouteHandle route(FreeformTestHelper helper) {
+	static RouteHandle route(FreeformTestHelper helper) {
 		RouteHandle route = RouteHandle.ofNode(helper.getLevel(), helper.absolutePos(END));
 		if (route == null)
 			throw new IllegalStateException("The last waypoint doesn't know its drive");
 		return route;
 	}
 
-	private static FreeformContraptionEntity build(FreeformTestHelper helper) {
+	static FreeformContraptionEntity build(FreeformTestHelper helper) {
 		AbstractContraptionEntity entity = helper.onlyContraptionNear(new BlockPos(20, 15, 16), 30);
 		helper.assertTrue(entity instanceof FreeformContraptionEntity, "Not our build: " + entity);
 		return (FreeformContraptionEntity) entity;
 	}
 
-	private static void assertPlacedAt(FreeformTestHelper helper, BlockPos node) {
+	static void assertPlacedAt(FreeformTestHelper helper, BlockPos node) {
 		BlockPos carriage = node.above();
 		helper.assertTrue(helper.contraptionsNear(new BlockPos(20, 15, 16), 30)
 			.isEmpty(), "Still moving");

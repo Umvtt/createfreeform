@@ -60,8 +60,15 @@ final class SafetyTests {
 			.thenExecute(() -> helper.destroyBlock(route.nodes.get(1)))
 			.thenIdle(200)
 			.thenExecute(route::assertNothingLost)
-			.thenExecute(() -> route.handle()
-				.call(0))
+			// A new waypoint in the same place brings the route back.
+			.thenExecute(() -> {
+				helper.setBlock(route.nodes.get(1), FreeformBlocks.WAYPOINT.getDefaultState());
+				route.link(0, 1);
+			})
+			.thenIdle(5)
+			.thenExecute(() -> helper.assertTrue(route.handle()
+				.call(0), "the call home is refused, " + route.handle()
+					.phase()))
 			.thenWaitUntil(() -> route.assertPlaced(0))
 			.thenSucceed();
 	}
@@ -190,31 +197,33 @@ final class SafetyTests {
 			.thenSucceed();
 	}
 
-	/** After a crash the world can hold an old copy of the build. It must not become a second set of blocks. */
-	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
-	static void secondCopyGivesNothingExtra(FreeformTestHelper helper) {
+	/**
+	 * After a crash one chunk can be older than the other: the build stands as blocks, and its moving self of before is
+	 * still there as well. That must not become a second set of blocks.
+	 */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 1200)
+	static void oldCopyAfterACrashGivesNothingExtra(FreeformTestHelper helper) {
 		TestRoute route = route(helper);
+		CompoundTag old = new CompoundTag();
 		helper.startSequence()
 			.thenExecute(() -> route.handle()
 				.call(1))
 			.thenWaitUntil(() -> halfway(route))
-			.thenExecute(() -> {
-				CompoundTag saved = new CompoundTag();
-				route.movingBuild()
-					.save(saved);
-				saved.remove("UUID");
-				EntityType.loadEntityRecursive(saved, helper.getLevel(), copy -> {
-					helper.getLevel()
-						.addFreshEntity(copy);
-					return copy;
-				});
-			})
+			.thenExecute(() -> route.movingBuild()
+				.save(old))
 			.thenWaitUntil(() -> route.assertPlaced(1))
+			.thenExecute(() -> EntityType.loadEntityRecursive(old, helper.getLevel(), copy -> {
+				helper.getLevel()
+					.addFreshEntity(copy);
+				return copy;
+			}))
+			.thenIdle(300)
+			.thenExecute(() -> route.assertPlaced(1))
 			.thenSucceed();
 	}
 
 	/** A long arm at full speed. Its tip should not jump through people. */
-	@GameTest(template = "floor_16x16x16", timeoutTicks = 800, required = false)
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 800)
 	static void tipOfTheBuildStaysBelowOneBlockPerTick(FreeformTestHelper helper) {
 		TestRoute route = new TestRoute(helper, 256, new BlockPos(5, 5, 5), new BlockPos(9, 5, 9))
 			.build(RunMode.ON_CALL, PlaceMode.WHEN_IDLE)

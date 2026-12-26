@@ -17,6 +17,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -70,6 +71,9 @@ final class LoadTests {
 
 	private static void measure(FreeformTestHelper helper, int radius, String size, int... counts) {
 		listen();
+		// Builds halt where the land isn't running.
+		helper.keepLoaded(helper.getLevel(), helper.absolutePos(new BlockPos(-32, 0, -32)),
+			helper.absolutePos(new BlockPos(80, 0, 80)));
 		TestRoute route = new TestRoute(helper, 32, new BlockPos(23, 5, 23), new BlockPos(24, 20, 25))
 			.build(RunMode.CONTINUOUS, PlaceMode.NEVER)
 			.withPlatform(radius);
@@ -77,6 +81,7 @@ final class LoadTests {
 		long[] lift = new long[1];
 		CompoundTag[] saved = new CompoundTag[1];
 		List<Entity> extra = new ArrayList<>();
+		List<Vec3> before = new ArrayList<>();
 		double[] empty = new double[1];
 
 		GameTestSequence sequence = helper.startSequence()
@@ -111,9 +116,21 @@ final class LoadTests {
 					extra.add(copy(helper, saved[0]));
 			})
 				.thenIdle(WARM_UP)
-				.thenExecute(LoadTests::reset)
+				.thenExecute(() -> {
+					reset();
+					before.clear();
+					for (AbstractContraptionEntity build : all(route, extra))
+						before.add(build.position());
+				})
 				.thenIdle(MEASURE)
 				.thenExecute(() -> {
+					List<AbstractContraptionEntity> builds = all(route, extra);
+					helper.assertValueEqual(builds.size(), count, "builds");
+					for (int i = 0; i < count; i++)
+						helper.assertTrue(builds.get(i)
+							.isAlive() && builds.get(i)
+								.position()
+								.distanceTo(before.get(i)) > .1, "build " + i + " stands still, so this measures nothing");
 					double each = (average() - empty[0]) / count;
 					note("%s, %d moving and turning: %.3f ms per tick in all, %.3f ms each, longest tick %.1f ms", size, count,
 						average(), each, longest / 1e6);
@@ -134,6 +151,21 @@ final class LoadTests {
 				counts[counts.length - 1], average()))
 			.thenExecute(() -> extra.forEach(Entity::discard))
 			.thenSucceed();
+	}
+
+	private static List<AbstractContraptionEntity> all(TestRoute route, List<Entity> copies) {
+		List<AbstractContraptionEntity> all = new ArrayList<>();
+		all.add(original(route, copies));
+		for (Entity copy : copies)
+			all.add((AbstractContraptionEntity) copy);
+		return all;
+	}
+
+	private static AbstractContraptionEntity original(TestRoute route, List<Entity> copies) {
+		for (FreeformContraptionEntity build : route.builds())
+			if (!copies.contains(build))
+				return build;
+		throw new IllegalStateException("The first build is gone");
 	}
 
 	private static Entity copy(FreeformTestHelper helper, CompoundTag saved) {

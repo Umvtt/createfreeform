@@ -259,27 +259,21 @@ public class CallButtonBlockEntity extends SmartBlockEntity
 		}
 
 		String stopName = stopName(node);
-		if (stopName == null)
-			ControlsLang.translate("call_button.no_stop")
-				.style(ChatFormatting.RED)
+		(stopName.isEmpty() ? ControlsLang.translate(description)
+			: ControlsLang.translate("call_button.call_here.description_named", stopName))
+				.style(ChatFormatting.GRAY)
 				.forGoggles(tooltip, 1);
-		else
-			(stopName.isEmpty() ? ControlsLang.translate(description)
-				: ControlsLang.translate("call_button.call_here.description_named", stopName))
-					.style(ChatFormatting.GRAY)
-					.forGoggles(tooltip, 1);
 		return true;
 	}
 
-	/** Read from the modules, since the client need not know the route. Empty without a name, null if it is no stop. */
-	@Nullable
+	/** Read from the modules, since the client need not know the route. Empty without a name. */
 	private String stopName(BlockPos node) {
-		String name = null;
+		String name = "";
 		for (Direction side : Direction.values())
 			if (level.getBlockEntity(node.relative(side)) instanceof StopModuleBlockEntity stop && stop.isEnabled()
 				&& stop.attachedNode()
 					.equals(node)
-				&& (name == null || name.isEmpty()))
+				&& name.isEmpty())
 				name = stop.getName();
 		return name;
 	}

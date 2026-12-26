@@ -119,7 +119,7 @@ def tests_report(results, log, title):
         out.append(f"- and {len(failed) - LIMIT} more")
     for test in optional[:LIMIT]:
         out.append(f"- {test['name']} (optional): {one_line(test.get('error', 'no reason given'))}")
-    out += [f"- {note}" for note in notes]
+    out += [f"- {note}" for note in notes] + [""] * bool(notes)
     if not tests or not finished:
         why = "The game stopped before the tests were done." if tests or expected else "No game test ran: the game did not start."
         annotate(why)
