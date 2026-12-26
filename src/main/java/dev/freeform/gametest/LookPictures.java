@@ -7,6 +7,7 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour.ValueSettings;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 
 import dev.freeform.Freeform;
@@ -70,16 +71,24 @@ final class LookPictures {
 	private static final Consumer<Minecraft> NOTHING = mc -> {};
 
 	private static final List<Shot> SHOTS = List.of(
-		shot("movers", 5.5, 3.6, -7.5, 5.5, .5, .5, NOON),
-		shot("movers-back", 5.5, 4.5, 8.5, 5.5, .5, .5, NOON),
-		shot("modules", 47.5, 4.2, -6.5, 47.5, .6, .5, NOON),
-		shot("modules-night", 47.5, 4.2, -6.5, 47.5, .6, .5, NIGHT),
+		shot("movers", 5, 3.4, -5, 5, .5, .5, NOON),
+		shot("movers-below", 9, .3, -3.5, 5.5, 2, .5, NOON),
+		shot("modules", 48, 3.4, -4.5, 48, .6, .5, NOON),
+		new Shot("modules-lit", at(48, 3.4, -4.5), at(48, .6, .5), NIGHT, LookPictures::light),
 		shot("attached", 97, 5, -5, 99.5, 2.4, .5, NOON),
-		shot("attached-below", 102.5, .4, -4.5, 99.5, 2.6, .5, NOON),
+		shot("attached-below", 104.5, .4, -5.5, 100.5, 2.6, .5, NOON),
 		shot("controls", 144.5, 2.8, -7, 144.5, 1.2, .5, NOON),
 		shot("controls-side", 139, 3.5, -5.5, 144.5, 1, .5, NOON),
-		shot("controls-night", 144.5, 2.8, -7, 144.5, 1.2, .5, NIGHT),
+		new Shot("controls-lit", at(145, 2.5, -5.5), at(145, 1.4, .5), NIGHT, LookPictures::light),
 		shot("route", 196, 8, -11, 204, 2.6, 3, NOON),
+		shot("ride-1", 199, 4.6, -5.5, 204.5, 3.6, 3, NOON),
+		shot("ride-2", 199, 4.6, -5.5, 204.5, 3.6, 3, NOON),
+		shot("ride-3", 212, 7.5, -4, 206, 3.6, 3, NOON),
+		shot("ride-4", 212, 7.5, -4, 206, 3.6, 3, NOON),
+		shot("ride-5", 199, 4.6, 12, 206, 4.6, 5, NOON),
+		shot("lift", 293, 6, -10, 300, 5, -1, NOON),
+		shot("lift-later", 293, 6, -10, 300, 5, -1, NOON),
+		shot("lift-close", 297, 3.4, -3, 300, 2.5, 0, NOON),
 		shot("route-close", 197, 5.2, -4, 201, 2, .5, NOON),
 		shot("route-night", 196, 8, -11, 204, 2.6, 3, NIGHT),
 		new Shot("items", at(200, 12, -9), at(204, 3, 3), NOON, mc -> mc.setScreen(new InventoryScreen(mc.player))),
@@ -217,7 +226,8 @@ final class LookPictures {
 			case "modules" -> modules(level);
 			case "attached" -> attached(level);
 			case "controls" -> controls(level);
-			case "route" -> route(level);
+			case "route" -> route(level, player);
+			case "lift" -> lift(level);
 			case "items" -> {
 				for (var entry : Freeform.REGISTRATE.getAll(Registries.ITEM))
 					player.getInventory()
@@ -246,7 +256,7 @@ final class LookPictures {
 			.setValue(BlockStateProperties.FACING, Direction.UP), AllBlocks.GEARBOX.getDefaultState(),
 			FreeformBlocks.WAYPOINT.getDefaultState(), AllBlocks.MECHANICAL_BEARING.getDefaultState()
 				.setValue(BlockStateProperties.FACING, Direction.UP),
-			FreeformBlocks.CARRIAGE.getDefaultState(), AllBlocks.GANTRY_CARRIAGE.getDefaultState());
+			FreeformBlocks.CARRIAGE.getDefaultState(), AllBlocks.PORTABLE_STORAGE_INTERFACE.getDefaultState());
 		for (int i = 0; i < row.size(); i++)
 			set(level, block(i * 2, 0, 0), row.get(i));
 	}
@@ -301,7 +311,7 @@ final class LookPictures {
 	}
 
 	/** A drive, a corner with a curve, a slope and a stop at the end, with a small platform on its way. */
-	private static void route(ServerLevel level) {
+	private static void route(ServerLevel level, ServerPlayer player) {
 		BlockPos drive = block(200, 1, 0), corner = block(207, 1, 0), end = block(207, 4, 8);
 		set(level, drive, FreeformBlocks.ROUTE_DRIVE.getDefaultState()
 			.setValue(BlockStateProperties.FACING, Direction.UP));
@@ -313,6 +323,12 @@ final class LookPictures {
 		module(level, end, Direction.SOUTH, FreeformControls.STOP_MODULE.getDefaultState());
 		module(level, end, Direction.EAST, FreeformControls.WAIT_MODULE.getDefaultState());
 		module(level, drive, Direction.WEST, FreeformControls.STOP_MODULE.getDefaultState());
+		module(level, end, Direction.WEST, FreeformControls.TURN_MODULE.getDefaultState());
+		BlockEntityBehaviour.get(level, end.west(), ScrollValueBehaviour.TYPE)
+			.setValueSettings(player, new ValueSettings(1, 25), false);
+		for (int y = 0; y < 4; y++)
+			set(level, end.atY(GROUND + y), AllBlocks.METAL_GIRDER.getDefaultState());
+		set(level, corner.below(), AllBlocks.METAL_GIRDER.getDefaultState());
 		name(level, drive.west(), "Top");
 		name(level, end.south(), "Reactor");
 		BlockPos sequencer = drive.north();
@@ -331,11 +347,55 @@ final class LookPictures {
 			.setValue(CreativeMotorBlock.FACING, Direction.UP));
 		if (BlockEntityBehaviour.get(level, drive.below(), ScrollValueBehaviour.TYPE) != null)
 			BlockEntityBehaviour.get(level, drive.below(), ScrollValueBehaviour.TYPE)
-				.setValue(16);
+				.setValue(32);
 		if (level.getBlockEntity(sequencer) instanceof RouteSequencerBlockEntity be)
 			be.setProgram(List.of(new SequenceStep(StepType.GO_TO, 0, "Reactor", end.subtract(sequencer)),
-				SequenceStep.of(StepType.WAIT), new SequenceStep(StepType.GO_TO, 0, "Top", drive.subtract(sequencer)),
-				SequenceStep.of(StepType.WAIT), SequenceStep.of(StepType.REPEAT)), StartMode.ALWAYS);
+				new SequenceStep(StepType.WAIT, 20, "", null), new SequenceStep(StepType.GO_TO, 0, "Top", drive.subtract(sequencer)),
+				new SequenceStep(StepType.WAIT, 20, "", null), SequenceStep.of(StepType.REPEAT)), StartMode.ALWAYS);
+	}
+
+	/** Straight up: the drive and the waypoint face north, so the rail passes beside the carriage. */
+	private static void lift(ServerLevel level) {
+		BlockPos drive = block(300, 2, 0), top = block(300, 9, 0);
+		BlockState north = FreeformBlocks.ROUTE_DRIVE.getDefaultState()
+			.setValue(BlockStateProperties.FACING, Direction.NORTH);
+		set(level, drive, north);
+		set(level, top, FreeformBlocks.WAYPOINT.getDefaultState()
+			.setValue(BlockStateProperties.FACING, Direction.NORTH));
+		LinkedNode.link(level, drive, top);
+		module(level, top, Direction.WEST, FreeformControls.SPEED_MODULE.getDefaultState());
+		module(level, top, Direction.EAST, FreeformControls.SIGNAL_MODULE.getDefaultState());
+		BlockPos carriage = drive.north();
+		set(level, carriage, FreeformBlocks.CARRIAGE.getDefaultState()
+			.setValue(BlockStateProperties.FACING, Direction.NORTH));
+		for (BlockPos pos : BlockPos.betweenClosed(carriage.offset(-1, 0, -3), carriage.offset(1, 0, -1)))
+			set(level, pos.immutable(), AllBlocks.ANDESITE_CASING.getDefaultState());
+		set(level, carriage.offset(1, 1, -1), FreeformControls.STOP_PANEL.getDefaultState());
+		level.addFreshEntity(new SuperGlueEntity(level,
+			SuperGlueEntity.span(carriage.offset(-1, 0, -3), carriage.offset(1, 1, -1))));
+		set(level, drive.south(), AllBlocks.CREATIVE_MOTOR.getDefaultState()
+			.setValue(CreativeMotorBlock.FACING, Direction.NORTH));
+		BlockEntityBehaviour.get(level, drive.south(), ScrollValueBehaviour.TYPE)
+			.setValue(32);
+	}
+
+	/** Lights everything up on the player's side only, because the blocks would put themselves out again. */
+	private static void light(Minecraft mc) {
+		for (BlockPos pos : BlockPos.betweenClosed(mc.player.blockPosition()
+			.offset(-9, -4, -2),
+			mc.player.blockPosition()
+				.offset(9, 3, 9))) {
+			BlockState state = mc.level.getBlockState(pos);
+			BlockState lit = state;
+			if (state.getBlock() instanceof StopModuleBlock)
+				lit = state.setValue(StopModuleBlock.ACTIVE, true);
+			else if (state.getBlock() instanceof CallButtonBlock)
+				lit = state.setValue(CallButtonBlock.LIT, true);
+			else if (state.is(FreeformControls.SIGNAL_MODULE.get()) || state.is(FreeformControls.ROUTE_SEQUENCER.get()))
+				lit = state.setValue(BlockStateProperties.POWERED, true);
+			if (lit != state)
+				mc.level.setBlock(pos.immutable(), lit, 3);
+		}
 	}
 
 	private static void module(ServerLevel level, BlockPos node, Direction side, BlockState state) {
