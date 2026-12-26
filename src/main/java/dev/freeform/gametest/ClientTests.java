@@ -80,7 +80,7 @@ final class ClientTests {
 		new Ride("tilted15", 64, at(0, 4, 160), at(16, 4, 160), Direction.EAST, 0, 15));
 
 	private enum Step {
-		TITLE, LOADING, PLACE, STAND, RIDE, CHECK, DONE
+		TITLE, LOADING, PLACE, RIDE, CHECK, SHOW, DONE
 	}
 
 	private static Step step = Step.TITLE;
@@ -178,6 +178,7 @@ final class ClientTests {
 					return;
 				check(mc);
 			}
+			case SHOW -> show(mc);
 			default -> {}
 		}
 	}
@@ -211,6 +212,8 @@ final class ClientTests {
 		if (step == Step.TITLE || step == Step.LOADING) {
 			TestResultFile.result("start", problem);
 			ride = RIDES.size();
+		} else if (step == Step.SHOW) {
+			Freeform.LOGGER.warn("Client test, pictures: {}", problem);
 		} else {
 			if (problem != null)
 				picture(mc, ride().name() + "-failed");
@@ -218,13 +221,50 @@ final class ClientTests {
 			ride++;
 		}
 		problem = null;
-		if (ride < RIDES.size()) {
+		if (ride < RIDES.size())
 			go(Step.PLACE);
-			return;
-		}
+		else if (step == Step.TITLE || step == Step.LOADING || step == Step.SHOW)
+			end(mc);
+		else
+			go(Step.SHOW);
+	}
+
+	private static void end(Minecraft mc) {
 		TestResultFile.end();
 		go(Step.DONE);
 		mc.stop();
+	}
+
+	/** Every block of ours in a row, with some of Create's behind them. No check, only pictures. */
+	private static void show(Minecraft mc) {
+		int shot = ticks / 40;
+		if (ticks == 1) {
+			mc.options.setCameraType(CameraType.FIRST_PERSON);
+			onServer(mc, ClientTests::placeShow);
+		}
+		if (shot >= 1 && shot <= 4 && ticks % 40 == 0)
+			onServer(mc, (level, player) -> player.teleportTo(level, -200 + (shot - 1) * 7 + 3, GROUND, -203.5, 0, 15));
+		if (shot >= 1 && shot <= 4 && ticks % 40 == 30)
+			picture(mc, "show-" + shot);
+		if (shot > 4)
+			end(mc);
+	}
+
+	private static void placeShow(ServerLevel level, ServerPlayer player) {
+		player.teleportTo(level, -197, GROUND, -203.5, 0, 15);
+		int i = 0;
+		for (var entry : Freeform.REGISTRATE.getAll(Registries.BLOCK)) {
+			BlockPos pos = new BlockPos(-200 + i * 2, GROUND, -200);
+			level.setBlockAndUpdate(pos.south(), Blocks.STONE.defaultBlockState());
+			level.setBlockAndUpdate(pos, entry.get()
+				.defaultBlockState());
+			i++;
+		}
+		var creates = List.of(AllBlocks.ANDESITE_CASING, AllBlocks.BRASS_CASING, AllBlocks.GEARBOX,
+			AllBlocks.MECHANICAL_BEARING, AllBlocks.SEQUENCED_GEARSHIFT, AllBlocks.STOCKPILE_SWITCH);
+		for (int k = 0; k < i; k++)
+			level.setBlockAndUpdate(new BlockPos(-200 + k * 2, GROUND + 1, -199), creates.get(k % creates.size())
+				.getDefaultState());
 	}
 
 	private static Ride ride() {

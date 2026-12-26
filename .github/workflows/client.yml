@@ -60,6 +60,10 @@ jobs:
         if: ${{ !cancelled() && steps.play.outcome != 'skipped' }}
         run: python3 tools/ci_summary.py tests run/gametest-results.jsonl ci-logs/client.log --title "Real player"
 
+      - name: All pictures on one sheet
+        if: ${{ !cancelled() }}
+        run: java tools/PictureSheet.java run/screenshots run/screenshots/all.jpg print
+
       - name: Upload pictures and logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

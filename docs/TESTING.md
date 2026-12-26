@@ -17,4 +17,7 @@ Every push is compiled and tested on GitHub (`.github/workflows/build.yml`). The
 - New empty templates: `python3 tools/make_empty_structure.py --help`.
 
 ## What these tests can't see
-Create moves a player who STANDS on a build in that player's own game, not on the server. Standing players, pictures, sounds and smoothness have to be tried by a person.
+Create moves a player who STANDS on a build in that player's own game, not on the test server. "A real player" below covers one player; two or more players, walking, jumping, sounds and smoothness have to be tried by people.
+
+## A real player
+`.github/workflows/client.yml` starts the real game on a hidden screen. A player stands on builds that go sideways, up, down, slanted, turn and tilt (`ClientTests`). The pictures are under "Artifacts" of the run, `all.jpg` shows them together.
