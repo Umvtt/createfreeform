@@ -71,7 +71,8 @@ final class LookPictures {
 	private static final Consumer<Minecraft> NOTHING = mc -> {};
 
 	private static final List<Shot> SHOTS = List.of(
-		shot("movers", 5, 3.4, -5, 5, .5, .5, NOON),
+		shot("movers", 6, 3.8, -6.5, 5, .5, .5, NOON),
+		shot("drive", 2.6, 2.2, -2.6, .5, .6, .5, NOON),
 		shot("movers-below", 9, .3, -3.5, 5.5, 2, .5, NOON),
 		shot("modules", 48, 3.4, -4.5, 48, .6, .5, NOON),
 		new Shot("modules-lit", at(48, 3.4, -4.5), at(48, .6, .5), NIGHT, LookPictures::light),
@@ -81,11 +82,14 @@ final class LookPictures {
 		shot("controls-side", 139, 3.5, -5.5, 144.5, 1, .5, NOON),
 		new Shot("controls-lit", at(145, 2.5, -5.5), at(145, 1.4, .5), NIGHT, LookPictures::light),
 		shot("route", 196, 8, -11, 204, 2.6, 3, NOON),
-		shot("ride-1", 199, 4.6, -5.5, 204.5, 3.6, 3, NOON),
-		shot("ride-2", 199, 4.6, -5.5, 204.5, 3.6, 3, NOON),
+		shot("ride-1", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
+		shot("ride-2", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
 		shot("ride-3", 212, 7.5, -4, 206, 3.6, 3, NOON),
 		shot("ride-4", 212, 7.5, -4, 206, 3.6, 3, NOON),
-		shot("ride-5", 199, 4.6, 12, 206, 4.6, 5, NOON),
+		shot("ride-5", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
+		shot("ride-6", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
+		shot("ride-7", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
+		shot("ride-8", 196.5, 5.6, -5.5, 203.8, 3, 2.5, NOON),
 		shot("lift", 293, 6, -10, 300, 5, -1, NOON),
 		shot("lift-later", 293, 6, -10, 300, 5, -1, NOON),
 		shot("lift-close", 297, 3.4, -3, 300, 2.5, 0, NOON),
@@ -238,6 +242,9 @@ final class LookPictures {
 					.add(AllBlocks.SEQUENCED_GEARSHIFT.asStack());
 				player.getInventory()
 					.add(AllBlocks.MECHANICAL_BEARING.asStack());
+				// under the mouse, to see its text
+				player.getInventory()
+					.setItem(13, FreeformBlocks.ROUTE_DRIVE.asStack());
 			}
 			case "hand" -> {
 				player.setItemInHand(InteractionHand.MAIN_HAND, FreeformBlocks.WAYPOINT.asStack());
