@@ -1,0 +1,74 @@
+name: Looks
+
+# Takes close pictures of every block, item and screen in the real game, on a screen that nobody sees.
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/looks.yml, art/**, src/main/java/dev/freeform/gametest/LookPictures.java]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: looks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  looks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          add-job-summary: never
+
+      - name: Screen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libopenal1 >/dev/null
+
+      - name: Play
+        id: play
+        timeout-minutes: 15
+        env:
+          FREEFORM_LOOKS: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          chmod +x gradlew
+          mkdir -p ci-logs run/config
+          printf '%s\n' 'onboardAccessibility:false' 'pauseOnLostFocus:false' 'tutorialStep:none' 'renderDistance:5' 'simulationDistance:5' 'maxFps:30' 'overrideWidth:1600' 'overrideHeight:900' 'guiScale:4' 'renderClouds:"false"' 'graphicsMode:1' 'soundCategory_master:0.0' 'narrator:0' > run/options.txt
+          printf '%s\n' 'earlyWindowControl = false' > run/config/fml.toml
+          xvfb-run -a -s "-screen 0 1600x900x24" ./gradlew runClient --console=plain 2>&1 | tee ci-logs/client.log
+
+      - name: Pictures as text
+        if: ${{ !cancelled() }}
+        run: java art/PrintPictures.java run/screenshots
+
+      - name: Upload pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: looks
+          path: |
+            ci-logs/
+            run/screenshots/
+            run/logs/latest.log
+            run/crash-reports/
+          if-no-files-found: ignore
+          retention-days: 14
