@@ -2,6 +2,7 @@ package dev.freeform.core;
 
 import org.jetbrains.annotations.Nullable;
 
+import dev.freeform.FreeformConfig;
 import dev.freeform.api.RouteHandle;
 import dev.freeform.api.RouteNode;
 import dev.freeform.content.drive.RouteDriveBlockEntity;
@@ -14,7 +15,7 @@ public class RouteLookup {
 	@Nullable
 	public static RouteDriveBlockEntity driveOf(Level level, BlockPos nodePos) {
 		BlockPos pos = nodePos;
-		for (int i = 0; i < RouteReader.MAX_NODES && pos != null && level.isLoaded(pos); i++) {
+		for (int i = 0; i < FreeformConfig.MAX_POINTS.get() && pos != null && level.isLoaded(pos); i++) {
 			BlockEntity be = level.getBlockEntity(pos);
 			if (be instanceof RouteDriveBlockEntity drive)
 				return drive;
