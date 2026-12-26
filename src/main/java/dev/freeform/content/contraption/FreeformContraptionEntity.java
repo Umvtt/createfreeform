@@ -180,6 +180,9 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		}
 		if (brain.wait > 0) {
 			brain.wait--;
+			// Players only hear that it waits, not each tick of it. So tell them when it is over.
+			if (brain.wait == 0)
+				syncSoon = true;
 			return false;
 		}
 		boolean wasHeld = held;
