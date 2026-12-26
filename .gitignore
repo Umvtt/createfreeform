@@ -6,3 +6,4 @@ run/
 out/
 *.iml
 .DS_Store
+ci-logs/

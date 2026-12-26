@@ -1,0 +1,19 @@
+# Testing
+
+Every push is compiled and tested on GitHub (`.github/workflows/build.yml`). The result page lists the tests by name; the mod file is under "Artifacts".
+
+| What | Where | Runs |
+|---|---|---|
+| Unit tests: route maths, no game | `src/test/java` | `./gradlew build` |
+| Game tests: a real server without a screen | `src/main/java/dev/freeform/gametest` | `./gradlew runGameTestServer` |
+| The same game tests with Sable, Aeronautics, Physics Gantry, CC: Tweaked and CC: Sable | `.github/workflows/compat.yml` | by hand, and on Mondays |
+
+## Writing a game test
+- A static method with `@GameTest(template = "floor_16x16x16")` and one `FreeformTestHelper` parameter, in a class listed in `FreeformGameTests`.
+- The template's lowest layer is y = 1, so on `floor_16x16x16` build from y = 2.
+- Tests stand up to 15 million blocks from the origin. Keep positions as doubles or relative.
+- Wait for a condition, not for a number of ticks: chunks load in real time.
+- New empty templates: `python3 tools/make_empty_structure.py --help`.
+
+## What these tests can't see
+Create moves a player who STANDS on a build in that player's own game, not on the server. Standing players, pictures, sounds and smoothness have to be tried by a person.

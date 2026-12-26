@@ -1,0 +1,71 @@
+name: With other mods
+
+# Starts the same game tests with Sable, Create Aeronautics (which contains Simulated), Physics Gantry,
+# CC: Tweaked and CC: Sable installed. Exact versions are in tools/compat.init.gradle.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1' # Mondays
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUN_DIR: run/gametest
+  NEO_VERSION: 21.1.265 # CC: Tweaked 1.122.0 needs at least this one, the others less
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          add-job-summary: never
+
+      - name: Game tests with the other mods
+        id: gametests
+        timeout-minutes: 30
+        env:
+          # A game test fails if one of these is not loaded.
+          FREEFORM_EXPECTED_MODS: sable,aeronautics,simulated,createaerophysicsgantry,computercraft,cc_sable
+        run: |
+          chmod +x gradlew
+          mkdir -p ci-logs
+          ./gradlew runGameTestServer -I tools/compat.init.gradle -Pneo_version="$NEO_VERSION" --console=plain 2>&1 | tee ci-logs/compat.log
+
+      - name: Result
+        if: ${{ !cancelled() && steps.gametests.outcome != 'skipped' }}
+        run: python3 tools/ci_summary.py tests "$RUN_DIR/gametest-results.jsonl" ci-logs/compat.log --title "Game tests with other mods"
+
+      - name: Upload logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compat-logs
+          path: |
+            ci-logs/
+            run/**/logs/
+            run/**/crash-reports/
+            run/**/gametest-results.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
