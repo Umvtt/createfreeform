@@ -1,0 +1,563 @@
+package dev.freeform.content.drive;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.jetbrains.annotations.Nullable;
+
+import com.simibubi.create.AllSoundEvents;
+import com.simibubi.create.api.contraption.transformable.TransformableBlockEntity;
+import com.simibubi.create.content.contraptions.AssemblyException;
+import com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions;
+import com.simibubi.create.content.contraptions.StructureTransform;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+
+import dev.freeform.Freeform;
+import dev.freeform.api.NodeVisit;
+import dev.freeform.api.RouteController;
+import dev.freeform.api.RouteHandle;
+import dev.freeform.api.RoutePhase;
+import dev.freeform.api.RouteStop;
+import dev.freeform.api.RunMode;
+import dev.freeform.content.carriage.CarriageBlock;
+import dev.freeform.content.contraption.FreeformContraption;
+import dev.freeform.content.contraption.FreeformContraptionEntity;
+import dev.freeform.content.waypoint.LinkedNode;
+import dev.freeform.core.NodeConfig;
+import dev.freeform.core.RouteBrain;
+import dev.freeform.core.RoutePlan;
+import dev.freeform.core.RouteReader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+public class RouteDriveBlockEntity extends KineticBlockEntity
+	implements LinkedNode, LinkedNode.RouteStart, RouteHandle, TransformableBlockEntity, IDisplayAssemblyExceptions {
+
+	private static final int RETRY_TICKS = 60;
+
+	private final Links links = new Links();
+	private final RouteBrain brain = new RouteBrain();
+	private ScrollOptionBehaviour<RunMode> modeBox;
+	private SecondScrollOption<PlaceMode> placeBox;
+
+	/** The moving build, as long as it is loaded. */
+	@Nullable
+	private FreeformContraptionEntity build;
+	@Nullable
+	private UUID buildId;
+	/** Set by a hand, a change of speed or redstone. Without it a build in the making would run off. */
+	private boolean armed;
+	/** Where the build stands while it is made of blocks. */
+	private BlockPos restNode;
+	private int cooldown;
+	private boolean announced;
+	private AssemblyException lastException;
+
+	@Nullable
+	private RoutePlan plan;
+	@Nullable
+	private Component problem;
+	private long planTime = Long.MIN_VALUE;
+
+	public RouteDriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+		restNode = pos;
+		setLazyTickRate(20);
+	}
+
+	@Override
+	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+		super.addBehaviours(behaviours);
+		modeBox = new ScrollOptionBehaviour<>(RunMode.class, Freeform.text("run_mode"), this,
+			new CenteredSideValueBoxTransform((state, side) -> side.getAxis() == boxAxis(state, true)));
+		modeBox.withCallback(i -> modeChanged());
+		behaviours.add(modeBox);
+		placeBox = new SecondScrollOption<>(PlaceMode.class, Freeform.text("place_mode"), this,
+			new CenteredSideValueBoxTransform((state, side) -> side.getAxis() == boxAxis(state, false)));
+		behaviours.add(placeBox);
+	}
+
+	/** Two of the four free sides show the run mode, the other two when to place. */
+	private static Axis boxAxis(BlockState state, boolean first) {
+		Axis facing = state.getValue(RouteDriveBlock.FACING).getAxis();
+		return switch (facing) {
+			case X -> first ? Axis.Z : Axis.Y;
+			case Y -> first ? Axis.X : Axis.Z;
+			case Z -> first ? Axis.X : Axis.Y;
+		};
+	}
+
+	// Running
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level.isClientSide)
+			return;
+		if (build != null && build.isRemoved())
+			build = null;
+		boolean controlled = tickControllers();
+		RunMode mode = controlled ? RunMode.ON_CALL : modeBox.get();
+		if (build != null) {
+			build.updateFromDrive(getSpeed(), mode, placeBox.get());
+			return;
+		}
+		if (buildId != null)
+			return;
+		if (brain.mode != mode) {
+			brain.mode = mode;
+			brain.target = -1;
+			brain.direction = 0;
+		}
+		tickPlaced();
+	}
+
+	private boolean tickControllers() {
+		boolean controlled = false;
+		for (Direction side : Direction.values()) {
+			BlockPos pos = worldPosition.relative(side);
+			if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof RouteController controller)
+				|| !worldPosition.equals(controller.attachedDrive()))
+				continue;
+			controller.controlTick(this);
+			controlled |= controller.isControlling();
+		}
+		return controlled;
+	}
+
+	private void tickPlaced() {
+		if (!armed || getSpeed() == 0)
+			return;
+		if (cooldown > 0) {
+			cooldown--;
+			return;
+		}
+		if (brain.wait > 0) {
+			brain.wait--;
+			return;
+		}
+		RoutePlan plan = plan(false);
+		if (plan == null)
+			return;
+		int node = plan.indexOf(restNode);
+		if (node == -1) {
+			restNode = worldPosition;
+			node = 0;
+		}
+		if (!brain.wantsToLeave(node))
+			return;
+		if (!level.isLoaded(plan.entry(node).pos()))
+			return;
+		NodeVisit visit = new NodeVisit(this, node, true);
+		boolean[] held = new boolean[1];
+		NodeConfig.forEachModule(level, plan.entry(node).pos(), module -> held[0] |= module.holdsDeparture(visit));
+		if (!held[0])
+			start();
+	}
+
+	/** Turns the blocks on the carriage into a moving build. */
+	private void start() {
+		RoutePlan plan = plan(true);
+		if (plan == null) {
+			fail(problem);
+			return;
+		}
+		int node = findCarriage(plan);
+		if (node == -1) {
+			fail(Freeform.text("problem.no_carriage"));
+			return;
+		}
+		RoutePlan.Entry entry = plan.entry(node);
+		BlockPos carriage = entry.carriagePos();
+		FreeformContraption contraption =
+			new FreeformContraption(level.getBlockState(carriage).getValue(CarriageBlock.FACING), entry.pos());
+		try {
+			if (!contraption.assemble(level, carriage)) {
+				cooldown = RETRY_TICKS;
+				return;
+			}
+		} catch (AssemblyException e) {
+			lastException = e;
+			cooldown = RETRY_TICKS;
+			sendData();
+			return;
+		}
+		lastException = null;
+		contraption.removeBlocksFromWorld(level, BlockPos.ZERO);
+		build = FreeformContraptionEntity.create(level, contraption, worldPosition, plan, node, brain, getSpeed());
+		buildId = build.getUUID();
+		level.addFreshEntity(build);
+		AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(level, carriage);
+		notifyUpdate();
+	}
+
+	private void fail(@Nullable Component message) {
+		cooldown = RETRY_TICKS;
+		lastException = message == null ? null : new AssemblyException(message);
+		sendData();
+	}
+
+	/** The node that has the carriage on it: where it was left, or anywhere else on the route. */
+	private int findCarriage(RoutePlan plan) {
+		int expected = plan.indexOf(restNode);
+		if (expected != -1 && hasCarriage(plan, expected))
+			return expected;
+		for (int i = 0; i < plan.size(); i++)
+			if (hasCarriage(plan, i))
+				return i;
+		return -1;
+	}
+
+	private boolean hasCarriage(RoutePlan plan, int node) {
+		BlockPos pos = plan.entry(node).carriagePos();
+		return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof CarriageBlock;
+	}
+
+	/** A click with an empty hand. */
+	public void toggle(Player player) {
+		if (buildId != null) {
+			if (build == null) {
+				player.displayClientMessage(Freeform.text("drive.far_away").withStyle(ChatFormatting.RED), true);
+				return;
+			}
+			build.requestPlacing();
+			player.displayClientMessage(Freeform.text("drive.placing"), true);
+			return;
+		}
+		armed = true;
+		cooldown = 0;
+		if (getSpeed() == 0) {
+			player.displayClientMessage(Freeform.text("drive.no_rotation"), true);
+			return;
+		}
+		RoutePlan plan = plan(true);
+		if (plan == null) {
+			fail(problem);
+			cooldown = 0;
+			player.displayClientMessage(problem.copy().withStyle(ChatFormatting.RED), true);
+			return;
+		}
+		if (findCarriage(plan) == -1)
+			player.displayClientMessage(Freeform.text("problem.no_carriage").withStyle(ChatFormatting.RED), true);
+		else if (!brain.wantsToLeave(Math.max(0, plan.indexOf(restNode))))
+			player.displayClientMessage(Freeform.text("drive.ready." + brain.mode.name().toLowerCase(java.util.Locale.ROOT)),
+				true);
+		setChanged();
+	}
+
+	/** True if this drive knows the build, or takes it in now. A second build on one drive is not taken. */
+	public boolean attach(FreeformContraptionEntity entity) {
+		if (build == entity)
+			return true;
+		if (buildId != null && !buildId.equals(entity.getUUID()))
+			return false;
+		build = entity;
+		buildId = entity.getUUID();
+		sendData();
+		return true;
+	}
+
+	/** The build became blocks again, at a node or somewhere on the way (then {@code node} is -1). */
+	public void buildPlaced(FreeformContraptionEntity entity, RouteBrain state, int node, boolean keepRunning) {
+		if (buildId != null && !buildId.equals(entity.getUUID()))
+			return;
+		RoutePlan plan = entity.plan();
+		brain.read(state.write());
+		brain.placeRequested = false;
+		build = null;
+		buildId = null;
+		if (plan != null && node != -1)
+			restNode = plan.entry(node).pos();
+		armed = keepRunning && node != -1;
+		cooldown = 5;
+		notifyUpdate();
+	}
+
+	/** The build is gone for another reason, for example a command. */
+	public void buildLost(FreeformContraptionEntity entity) {
+		if (!entity.getUUID().equals(buildId))
+			return;
+		build = null;
+		buildId = null;
+		armed = false;
+		restNode = worldPosition;
+		notifyUpdate();
+	}
+
+	@Override
+	public void onSpeedChanged(float previous) {
+		super.onSpeedChanged(previous);
+		if (level == null || level.isClientSide)
+			return;
+		float speed = getSpeed();
+		if (speed != 0) {
+			armed = true;
+			cooldown = 0;
+			if (build == null)
+				brain.faceForward(speed > 0);
+			else if (previous != 0 && Math.signum(previous) != Math.signum(speed))
+				build.reverse();
+		}
+	}
+
+	public void redstoneChanged() {
+		boolean powered = level.hasNeighborSignal(worldPosition);
+		RouteBrain active = activeBrain();
+		if (powered == active.powered)
+			return;
+		active.powered = powered;
+		brain.powered = powered;
+		armed = true;
+		cooldown = 0;
+		if (powered && active.mode == RunMode.STEP)
+			active.requestStep();
+		if (powered && active.mode == RunMode.ON_CALL)
+			call(0);
+		changed();
+	}
+
+	private void modeChanged() {
+		if (level != null && !level.isClientSide)
+			setChanged();
+	}
+
+	@Override
+	public void remove() {
+		if (level != null && !level.isClientSide && build != null && !build.isRemoved())
+			build.disassemble();
+		super.remove();
+	}
+
+	@Override
+	public void destroy() {
+		super.destroy();
+		if (!level.isClientSide)
+			LinkedNode.remove(this);
+	}
+
+	// What others ask
+
+	/** The route as it is now. Null if there is none yet; then {@link #problem} says why. */
+	@Nullable
+	public RoutePlan plan(boolean fresh) {
+		if (level == null)
+			return plan;
+		long now = level.getGameTime();
+		if (fresh || plan == null || now - planTime > 20 || now < planTime) {
+			planTime = now;
+			RouteReader.Result result = RouteReader.read(level, worldPosition);
+			plan = result.plan();
+			problem = result.problem();
+		}
+		return plan;
+	}
+
+	/** The index of a waypoint on this route, or -1. */
+	public int indexOf(BlockPos nodePos) {
+		RoutePlan plan = activePlan();
+		return plan == null ? -1 : plan.indexOf(nodePos);
+	}
+
+	@Nullable
+	private RoutePlan activePlan() {
+		return build != null && build.plan() != null ? build.plan() : plan(false);
+	}
+
+	private RouteBrain activeBrain() {
+		return build != null ? build.brain() : brain;
+	}
+
+	private void changed() {
+		if (build != null)
+			build.stateChanged();
+		notifyUpdate();
+	}
+
+	@Override
+	public RoutePhase phase() {
+		if (build != null)
+			return build.phase();
+		if (activePlan() == null)
+			return RoutePhase.NO_ROUTE;
+		if (brain.halted || getSpeed() == 0)
+			return RoutePhase.HALTED;
+		return RoutePhase.PLACED;
+	}
+
+	@Override
+	public RunMode runMode() {
+		return activeBrain().mode;
+	}
+
+	@Override
+	public int nodeCount() {
+		RoutePlan plan = activePlan();
+		return plan == null ? 0 : plan.size();
+	}
+
+	@Override
+	public int currentNode() {
+		if (build != null)
+			return build.currentNode();
+		return Math.max(0, indexOf(restNode));
+	}
+
+	@Override
+	public int targetNode() {
+		return activeBrain().target;
+	}
+
+	@Override
+	public List<RouteStop> stops() {
+		RoutePlan plan = activePlan();
+		return plan == null ? List.of() : plan.stops();
+	}
+
+	@Override
+	public boolean call(int node) {
+		if (build == null && buildId != null)
+			return false;
+		if (!activeBrain().call(node, nodeCount()))
+			return false;
+		armed = true;
+		changed();
+		return true;
+	}
+
+	@Override
+	public List<Integer> pendingCalls() {
+		return activeBrain().calls();
+	}
+
+	@Override
+	public void clearCalls() {
+		activeBrain().clearCalls();
+		changed();
+	}
+
+	@Override
+	public void setHalted(boolean halted) {
+		if (activeBrain().halted == halted)
+			return;
+		activeBrain().halted = halted;
+		changed();
+	}
+
+	@Override
+	public boolean isHalted() {
+		return activeBrain().halted;
+	}
+
+	@Override
+	public AssemblyException getLastAssemblyException() {
+		return lastException;
+	}
+
+	// The drive as a node
+
+	@Override
+	public Links links() {
+		return links;
+	}
+
+	@Override
+	public void linksChanged() {
+		planTime = Long.MIN_VALUE;
+		notifyUpdate();
+	}
+
+	@Override
+	public Level nodeLevel() {
+		return level;
+	}
+
+	@Override
+	public BlockPos nodePos() {
+		return worldPosition;
+	}
+
+	@Override
+	public Direction carriageSide() {
+		return getBlockState().getValue(RouteDriveBlock.FACING);
+	}
+
+	@Override
+	public void lazyTick() {
+		super.lazyTick();
+		if (level.isClientSide && links.refreshRail(this))
+			invalidateRenderBoundingBox();
+		if (!level.isClientSide && !announced) {
+			announced = true;
+			brain.powered = level.hasNeighborSignal(worldPosition);
+		}
+	}
+
+	@Override
+	protected AABB createRenderBoundingBox() {
+		return links.bounds(worldPosition);
+	}
+
+	@Override
+	public void transform(BlockEntity blockEntity, StructureTransform transform) {
+		links.transform(transform);
+		restNode = worldPosition;
+		buildId = null;
+		notifyUpdate();
+	}
+
+	@Override
+	protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+		super.write(tag, registries, clientPacket);
+		links.write(tag);
+		tag.put("Brain", brain.write());
+		tag.putLong("RestNode", restNode.subtract(worldPosition).asLong());
+		tag.putBoolean("Armed", armed);
+		if (buildId != null)
+			tag.putUUID("Build", buildId);
+		AssemblyException.write(tag, registries, lastException);
+	}
+
+	@Override
+	public void writeSafe(CompoundTag tag, HolderLookup.Provider registries) {
+		super.writeSafe(tag, registries);
+		links.write(tag);
+	}
+
+	@Override
+	protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+		super.read(tag, registries, clientPacket);
+		links.read(tag);
+		brain.read(tag.getCompound("Brain"));
+		restNode = worldPosition.offset(BlockPos.of(tag.getLong("RestNode")));
+		armed = tag.getBoolean("Armed");
+		buildId = tag.hasUUID("Build") ? tag.getUUID("Build") : null;
+		lastException = AssemblyException.read(tag, registries);
+		planTime = Long.MIN_VALUE;
+		if (clientPacket && hasLevel() && links.refreshRail(this))
+			invalidateRenderBoundingBox();
+	}
+
+	@Override
+	public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+		boolean added = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+		RoutePlan plan = plan(false);
+		tooltip.add(Component.literal("    ").append(plan == null ? problem.copy().withStyle(ChatFormatting.GOLD)
+			: Freeform.text(plan.isLoop() ? "goggles.loop" : "goggles.route", plan.size(), plan.stops().size())
+				.withStyle(ChatFormatting.GRAY)));
+		return added || plan != null || problem != null;
+	}
+}
