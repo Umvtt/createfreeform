@@ -87,7 +87,7 @@ def compile_report(log):
 
 
 def tests_report(results, log, title):
-    expected, finished, tests = None, False, {}
+    expected, finished, tests, notes = None, False, {}, []
     for line in log_lines(results):
         try:
             entry = json.loads(line)
@@ -98,6 +98,8 @@ def tests_report(results, log, title):
             expected = entry.get("expected")
         elif event == "finish":
             finished = True
+        elif event == "note":
+            notes.append(one_line(entry.get("text", "")))
         elif event == "test":
             tests[entry["name"]] = entry  # a test that is tried again counts by its last try
 
@@ -117,6 +119,7 @@ def tests_report(results, log, title):
         out.append(f"- and {len(failed) - LIMIT} more")
     for test in optional[:LIMIT]:
         out.append(f"- {test['name']} (optional): {one_line(test.get('error', 'no reason given'))}")
+    out += [f"- {note}" for note in notes] + [""] * bool(notes)
     if not tests or not finished:
         why = "The game stopped before the tests were done." if tests or expected else "No game test ran: the game did not start."
         annotate(why)

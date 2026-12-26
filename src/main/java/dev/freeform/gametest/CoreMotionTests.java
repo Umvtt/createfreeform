@@ -162,6 +162,10 @@ final class CoreMotionTests {
 				Vec3 at = build.position();
 				helper.assertTrue(helper.relativeVec(at).y < 24, "It never moved");
 			})
+			// A new drive in the same place takes it over, and it goes on.
+			.thenExecute(() -> helper.setBlock(DRIVE, FreeformBlocks.ROUTE_DRIVE.getDefaultState()
+				.setValue(RouteDriveBlock.FACING, Direction.UP)))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
 			.thenSucceed();
 	}
 

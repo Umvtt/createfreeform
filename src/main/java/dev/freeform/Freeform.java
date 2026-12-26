@@ -21,6 +21,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 
 @Mod(Freeform.ID)
 public class Freeform {
@@ -36,6 +37,7 @@ public class Freeform {
 			.andThen(TooltipModifier.mapNull(KineticStats.create(item))));
 
 	public Freeform(IEventBus modBus, ModContainer container) {
+		container.registerConfig(ModConfig.Type.SERVER, FreeformConfig.SPEC);
 		REGISTRATE.registerEventListeners(modBus);
 		FreeformTabs.register(modBus);
 		REGISTRATE.setCreativeTab(FreeformTabs.MAIN);

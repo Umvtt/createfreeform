@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.freeform.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ContraptionColliderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
