@@ -1,15 +1,21 @@
 package dev.freeform.content.contraption;
 
 import java.util.Queue;
+import java.util.Set;
+
+import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.contraption.ContraptionType;
 import com.simibubi.create.content.contraptions.AssemblyException;
+import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.contraptions.TranslatingContraption;
 
 import dev.freeform.registry.FreeformContraptionTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -20,6 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FreeformContraption extends TranslatingContraption {
 	private Direction facing = Direction.UP;
 	private BlockPos node;
+	private final HoneyGlue honey = new HoneyGlue();
 
 	public FreeformContraption() {}
 
@@ -52,6 +59,52 @@ public class FreeformContraption extends TranslatingContraption {
 			&& BlockMovementChecks.isMovementAllowed(state, level, front))
 			frontier.add(front);
 		return true;
+	}
+
+	/** Create looks at its own glue only. */
+	@Override
+	protected boolean moveBlock(Level level, @Nullable Direction forcedDirection, Queue<BlockPos> frontier,
+		Set<BlockPos> visited) throws AssemblyException {
+		BlockPos pos = frontier.peek();
+		int before = blocks.size();
+		if (!super.moveBlock(level, forcedDirection, frontier, visited))
+			return false;
+		if (pos == null || blocks.size() == before)
+			return true;
+		for (Direction side : Direction.values()) {
+			BlockPos other = pos.relative(side);
+			if (visited.contains(other) || isAnchoringBlockAt(other) || !honey.holds(level, pos, other)
+				|| !movementAllowed(level.getBlockState(other), level, other))
+				continue;
+			frontier.add(other);
+		}
+		return true;
+	}
+
+	@Override
+	public void removeBlocksFromWorld(Level level, BlockPos offset) {
+		super.removeBlocksFromWorld(level, offset);
+		honey.pickUp(blocks.keySet(), anchor.offset(offset));
+	}
+
+	@Override
+	public void addBlocksToWorld(Level level, StructureTransform transform) {
+		super.addBlocksToWorld(level, transform);
+		honey.putBack(level, transform);
+	}
+
+	@Override
+	public CompoundTag writeNBT(HolderLookup.Provider registries, boolean spawnPacket) {
+		CompoundTag tag = super.writeNBT(registries, spawnPacket);
+		if (!spawnPacket)
+			tag.put("HoneyGlue", honey.write());
+		return tag;
+	}
+
+	@Override
+	public void readNBT(Level level, CompoundTag tag, boolean spawnData) {
+		super.readNBT(level, tag, spawnData);
+		honey.read(tag, "HoneyGlue");
 	}
 
 	@Override

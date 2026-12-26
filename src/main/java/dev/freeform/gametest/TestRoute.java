@@ -54,6 +54,8 @@ final class TestRoute {
 	@Nullable
 	AABB area;
 	private Map<String, Integer> before;
+	/** Holds the build together with the glue of another mod. */
+	boolean honey;
 
 	TestRoute(FreeformTestHelper helper, int rpm, BlockPos... nodes) {
 		this.helper = helper;
@@ -90,10 +92,17 @@ final class TestRoute {
 		helper.setBlock(pivot.above().east(), Blocks.BARREL);
 		helper.insert(pivot.above().east(), new ItemStack(Items.IRON_INGOT, INGOTS));
 		helper.insert(pivot.above().east(), new ItemStack(Items.DIAMOND, DIAMONDS));
-		helper.glue(pivot, pivot.above(2));
-		helper.glue(pivot.above(), pivot.above().north());
-		helper.glue(pivot.above(), pivot.above().east());
+		glue(pivot, pivot.above(2));
+		glue(pivot.above(), pivot.above().north());
+		glue(pivot.above(), pivot.above().east());
 		return this;
+	}
+
+	private void glue(BlockPos from, BlockPos to) {
+		if (honey)
+			helper.honeyGlue(from, to);
+		else
+			helper.glue(from, to);
 	}
 
 	/** A floor around the first casing, for things to stand on. Its top is two blocks above the pivot. */

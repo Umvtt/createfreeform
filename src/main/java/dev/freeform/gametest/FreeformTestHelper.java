@@ -2,6 +2,7 @@ package dev.freeform.gametest;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.mojang.authlib.GameProfile;
 import com.simibubi.create.AllBlocks;
@@ -13,15 +14,18 @@ import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import com.simibubi.create.infrastructure.gametest.CreateGameTestHelper;
 
+import net.createmod.catnip.math.VecHelper;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -41,6 +45,8 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
  * Positions are relative to the test. y = 0 is the layer of the structure block; the template starts at y = 1.
  */
 public final class FreeformTestHelper extends GameTestHelper {
+	static final ResourceLocation HONEY_GLUE = ResourceLocation.fromNamespaceAndPath("simulated", "honey_glue");
+
 	public final CreateGameTestHelper create;
 
 	FreeformTestHelper(GameTestInfo info) {
@@ -85,6 +91,34 @@ public final class FreeformTestHelper extends GameTestHelper {
 		SuperGlueEntity glue = new SuperGlueEntity(getLevel(), SuperGlueEntity.span(absolutePos(from), absolutePos(to)));
 		getLevel().addFreshEntity(glue);
 		return glue;
+	}
+
+	static boolean hasHoneyGlue() {
+		return BuiltInRegistries.ENTITY_TYPE.containsKey(HONEY_GLUE);
+	}
+
+	/** Create Simulated's glue, the way that mod saves it. */
+	public Entity honeyGlue(BlockPos from, BlockPos to) {
+		AABB box = SuperGlueEntity.span(absolutePos(from), absolutePos(to));
+		Vec3 at = new Vec3(box.getCenter().x, box.minY, box.getCenter().z);
+		CompoundTag tag = new CompoundTag();
+		tag.putString("id", HONEY_GLUE.toString());
+		tag.put("Pos", VecHelper.writeNBT(at));
+		SuperGlueEntity.writeBoundingBox(tag, box.move(at.scale(-1)));
+		Entity glue = EntityType.loadEntityRecursive(tag, getLevel(), e -> e);
+		getLevel().addFreshEntity(glue);
+		return glue;
+	}
+
+	/** The boxes of all honey glue in this test, seen from the test's corner. */
+	public List<AABB> honeyGlues() {
+		return getLevel().getEntitiesOfClass(Entity.class, getBounds().inflate(1), entity -> HONEY_GLUE
+			.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())))
+			.stream()
+			.map(entity -> entity.getBoundingBox()
+				.move(Vec3.atLowerCornerOf(absolutePos(BlockPos.ZERO))
+					.scale(-1)))
+			.toList();
 	}
 
 	public void insert(BlockPos container, ItemStack stack) {
@@ -167,11 +201,18 @@ public final class FreeformTestHelper extends GameTestHelper {
 	 * What happens when a chunk unloads and loads again: saved with its riders, taken out of the world without
 	 * being destroyed, then read back. Players are never saved with a build, so do not use it with one aboard.
 	 */
-	@SuppressWarnings("unchecked")
 	public <T extends Entity> T saveAndReload(T entity) {
+		return saveAndReload(entity, saved -> {});
+	}
+
+	/** @param edit changes what was saved, for example to what an older version wrote */
+	@SuppressWarnings("unchecked")
+	public <T extends Entity> T saveAndReload(T entity, Consumer<CompoundTag> edit) {
 		ServerLevel level = (ServerLevel) entity.level();
 		CompoundTag saved = new CompoundTag();
 		assertTrue(entity.save(saved), "The game would not save " + entity);
+
+		edit.accept(saved);
 
 		List<Entity> riders = List.copyOf(entity.getPassengers());
 		entity.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);

@@ -1,6 +1,7 @@
 package dev.freeform.content.drive;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
@@ -19,6 +20,7 @@ import dev.freeform.Freeform;
 import dev.freeform.api.NodeVisit;
 import dev.freeform.api.RouteController;
 import dev.freeform.api.RouteHandle;
+import dev.freeform.api.RouteNode;
 import dev.freeform.api.RoutePhase;
 import dev.freeform.api.RouteStop;
 import dev.freeform.api.RunMode;
@@ -70,6 +72,9 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	private int cooldown;
 	private boolean announced;
 	private AssemblyException lastException;
+	/** Why the moving build can't become blocks where it rests. */
+	@Nullable
+	private Component placeProblem;
 
 	@Nullable
 	private RoutePlan plan;
@@ -236,7 +241,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 				player.displayClientMessage(Freeform.text("drive.far_away").withStyle(ChatFormatting.RED), true);
 				return;
 			}
-			player.displayClientMessage(Freeform.text(build.togglePlacing() ? "drive.placing" : "drive.not_placing"), true);
+			build.askToPlace(player);
 			return;
 		}
 		armed = true;
@@ -259,6 +264,25 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 			player.displayClientMessage(Freeform.text("drive.ready." + brain.mode.name().toLowerCase(java.util.Locale.ROOT)),
 				true);
 		setChanged();
+	}
+
+	/** Told by the build, for the goggles. */
+	public void reportPlacing(@Nullable Component problem) {
+		if (Objects.equals(problem, placeProblem))
+			return;
+		placeProblem = problem;
+		sendData();
+	}
+
+	@Nullable
+	public Component placeProblem() {
+		return placeProblem;
+	}
+
+	/** True if no waypoint is left to go to. Not if the route just isn't loaded. */
+	public boolean hasNoRoute() {
+		BlockPos next = nextNode();
+		return next == null || level.isLoaded(next) && !(level.getBlockEntity(next) instanceof RouteNode);
 	}
 
 	/** True if this drive knows the build, or takes it in now. A second build on one drive is not taken. */
@@ -292,6 +316,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		RoutePlan plan = entity.plan();
 		brain.read(state.write());
 		brain.placeRequested = false;
+		brain.lost = false;
+		placeProblem = null;
 		build = null;
 		buildId = null;
 		placedId = entity.getUUID();
@@ -313,6 +339,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 			return;
 		build = null;
 		buildId = null;
+		placeProblem = null;
 		armed = false;
 		restNode = worldPosition;
 		notifyUpdate();
@@ -583,6 +610,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (known != null)
 			tag.put("Plan", known.write());
 		AssemblyException.write(tag, registries, lastException);
+		if (placeProblem != null)
+			tag.putString("PlaceProblem", Component.Serializer.toJson(placeProblem, registries));
 	}
 
 	@Override
@@ -602,6 +631,8 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		placedId = tag.hasUUID("Placed") ? tag.getUUID("Placed") : null;
 		lastWay = Integer.signum(tag.getByte("LastWay"));
 		lastException = AssemblyException.read(tag, registries);
+		placeProblem =
+			tag.contains("PlaceProblem") ? Component.Serializer.fromJson(tag.getString("PlaceProblem"), registries) : null;
 		known = RoutePlan.read(tag.getCompound("Plan"));
 		stale = true;
 		if (clientPacket && hasLevel() && links.refreshRail(this))
@@ -615,6 +646,14 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		tooltip.add(Component.literal("    ").append(plan == null ? problem.copy().withStyle(ChatFormatting.GOLD)
 			: Freeform.text(plan.isLoop() ? "goggles.loop" : "goggles.route", plan.size(), plan.stops().size())
 				.withStyle(ChatFormatting.GRAY)));
+		if (placeProblem != null) {
+			tooltip.add(Component.literal("    ")
+				.append(Freeform.text("goggles.place_problem")
+					.withStyle(ChatFormatting.GOLD)));
+			tooltip.add(Component.literal("    ")
+				.append(placeProblem.copy()
+					.withStyle(ChatFormatting.GRAY)));
+		}
 		return added || plan != null || problem != null;
 	}
 }

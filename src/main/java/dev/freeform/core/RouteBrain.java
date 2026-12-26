@@ -29,6 +29,8 @@ public class RouteBrain {
 	public int wait;
 	/** The land ahead is not loaded, or the drive is gone. */
 	public boolean blocked;
+	/** No waypoint is left to go to. */
+	public boolean lost;
 	/** Asked to become blocks at the next node where it fits. */
 	public boolean placeRequested;
 	private int heading = 1;
@@ -69,7 +71,7 @@ public class RouteBrain {
 
 	/** True if a build resting at {@code node} has somewhere to go right now. Changes nothing. */
 	public boolean wantsToLeave(int node) {
-		if (halted)
+		if (halted || lost)
 			return false;
 		return switch (mode) {
 			case CONTINUOUS -> !powered;
@@ -154,7 +156,7 @@ public class RouteBrain {
 	/** True if a moving build has to come to rest at this node. */
 	public boolean haltsAt(Route route, int node) {
 		NodeSpec spec = route.node(node);
-		if (node == target || spec.waitTicks() > 0 || spec.mayHold())
+		if (lost || node == target || spec.waitTicks() > 0 || spec.mayHold())
 			return true;
 		return switch (mode) {
 			case CONTINUOUS -> spec.isStop() || powered;
@@ -238,6 +240,7 @@ public class RouteBrain {
 		tag.putByte("Heading", (byte) heading);
 		tag.putBoolean("Step", stepRequested);
 		tag.putBoolean("Blocked", blocked);
+		tag.putBoolean("Lost", lost);
 		tag.putBoolean("Place", placeRequested);
 		tag.putIntArray("Calls", calls);
 		return tag;
@@ -256,6 +259,7 @@ public class RouteBrain {
 		heading = tag.getByte("Heading") < 0 ? -1 : 1;
 		stepRequested = tag.getBoolean("Step");
 		blocked = tag.getBoolean("Blocked");
+		lost = tag.getBoolean("Lost");
 		placeRequested = tag.getBoolean("Place");
 		calls = new ArrayList<>();
 		for (int call : tag.getIntArray("Calls"))

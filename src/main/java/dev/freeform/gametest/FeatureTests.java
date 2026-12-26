@@ -367,9 +367,10 @@ final class FeatureTests {
 		helper.startSequence()
 			.thenIdle(30)
 			.thenExecute(() -> route(helper).call(2))
-			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
+			.thenWaitUntil(() -> helper.assertTrue(helper.relativeVec(build(helper).position()).z > 10, "not past the corner"))
 			.thenExecute(() -> ((RouteDriveBlockEntity) helper.getBlockEntity(DRIVE))
 				.toggle(helper.makeMockPlayer(GameType.CREATIVE)))
+			.thenWaitUntil(() -> helper.assertValueEqual(build(helper).currentNode(), 2, "node"))
 			.thenIdle(60)
 			.thenExecute(() -> {
 				helper.assertBlockPresent(Blocks.LIGHT, obstacle);

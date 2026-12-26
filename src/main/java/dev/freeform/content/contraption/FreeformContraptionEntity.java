@@ -1,11 +1,15 @@
 package dev.freeform.content.contraption;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.stream.IntStream;
 
 import org.jetbrains.annotations.Nullable;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.simibubi.create.AllItems;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.StructureTransform;
@@ -13,6 +17,7 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.utility.ServerSpeedProvider;
 
 import dev.engine_room.flywheel.lib.transform.TransformStack;
+import dev.freeform.Freeform;
 import dev.freeform.FreeformConfig;
 import dev.freeform.api.NodeModule;
 import dev.freeform.api.NodeVisit;
@@ -31,16 +36,21 @@ import dev.freeform.core.math.Pose;
 import dev.freeform.core.math.Quat;
 import dev.freeform.core.math.V3;
 import dev.freeform.registry.FreeformEntityTypes;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -62,6 +72,17 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private static final int SYNC_TICKS = 10;
 	private static final int SMOOTH_TICKS = 15;
 	private static final int IDLE_TICKS = 20;
+	/** How long a build without a drive or a route waits for a new one. */
+	private static final int LOST_TICKS = 200;
+	/** How far a build moves aside to become blocks: when a player asks, and by itself. */
+	private static final int FAR = 8;
+	private static final int NEAR = 3;
+	private static final List<BlockPos> AROUND = BlockPos.betweenClosedStream(-FAR, -FAR, -FAR, FAR, FAR, FAR)
+		.map(BlockPos::immutable)
+		.filter(pos -> pos.distSqr(BlockPos.ZERO) <= FAR * FAR)
+		.sorted(Comparator.<BlockPos>comparingDouble(pos -> pos.distSqr(BlockPos.ZERO))
+			.thenComparing(pos -> -pos.getY()))
+		.toList();
 
 	@Nullable
 	private RoutePlan plan;
@@ -76,6 +97,10 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 	private boolean syncSoon;
 	private boolean announced;
 	private boolean triedToPlace;
+	private int lostTicks;
+	/** Who wants it to become blocks, to tell them how that goes. */
+	@Nullable
+	private UUID askedBy;
 
 	private Quat turn = Quat.IDENTITY;
 	private Quat previousTurn = Quat.IDENTITY;
@@ -128,6 +153,7 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 
 	private void tickServer() {
 		boolean orphan = false;
+		boolean lost = false;
 		if (level().isLoaded(drivePos)) {
 			RouteDriveBlockEntity drive = drive();
 			if (drive != null && drive.isLeftover(this)) {
@@ -135,11 +161,17 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 				return;
 			}
 			orphan = drive == null || !drive.attach(this);
+			lost = !orphan && drive.hasNoRoute();
 		}
-		if (orphan && tickCount % 20 == 0 && canPlace()) {
-			disassemble();
+		if (lost != brain.lost) {
+			brain.lost = lost;
+			syncSoon = true;
+		}
+		// Without a route it still goes on to the point ahead, where it has the best chance to fit.
+		if (!orphan && (!lost || isUnderway()))
+			lostTicks = 0;
+		else if (becomeBlocksAlone())
 			return;
-		}
 		if (isStalled()) {
 			setContraptionMotion(Vec3.ZERO);
 			return;
@@ -167,16 +199,40 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 			sendState();
 	}
 
+	/** Nobody will come for this build any more, so it may not hang in the air forever. True if it is blocks now. */
+	private boolean becomeBlocksAlone() {
+		lostTicks++;
+		if (lostTicks % IDLE_TICKS != 0)
+			return false;
+		if (canPlace()) {
+			placeAt(here(), false);
+			return true;
+		}
+		return lostTicks >= LOST_TICKS && lostTicks % 100 == 0 && takeApart(NEAR) != null;
+	}
+
+	private boolean isUnderway() {
+		RoutePhase phase = phase();
+		return !isStalled() && (phase == RoutePhase.MOVING || phase == RoutePhase.TURNING);
+	}
+
 	/** Runs while the build rests at a node. True if it sets off now. */
 	private boolean leaveNode() {
 		int node = motion.node();
 		if (brain.placeRequested && (!triedToPlace || tickCount % IDLE_TICKS == 0)) {
-			triedToPlace = true;
-			if (drive() != null && canPlace()) {
-				brain.placeRequested = false;
-				place(false);
+			RouteDriveBlockEntity drive = drive();
+			Component problem = whyNotHere();
+			if (drive != null && problem == null) {
+				placeAt(here(), false);
+				tellAsker(Freeform.text("drive.placed"));
 				return false;
 			}
+			if (drive != null)
+				drive.reportPlacing(problem);
+			if (!triedToPlace && problem != null)
+				tellAsker(Freeform.text("drive.not_here", problem)
+					.withStyle(ChatFormatting.RED));
+			triedToPlace = true;
 		}
 		if (brain.wait > 0) {
 			brain.wait--;
@@ -187,7 +243,8 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		}
 		boolean wasHeld = held;
 		held = false;
-		boolean paused = rpm == 0 || brain.halted || brain.blocked || brain.mode == RunMode.CONTINUOUS && brain.powered;
+		boolean paused = rpm == 0 || brain.halted || brain.blocked || brain.lost
+			|| brain.mode == RunMode.CONTINUOUS && brain.powered;
 		if (!paused && !brain.isOnTrip() && !brain.wantsToLeave(node))
 			paused = true;
 		if (paused) {
@@ -210,42 +267,142 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		}
 		idle = 0;
 		syncSoon = true;
+		RouteDriveBlockEntity drive = drive();
+		if (drive != null)
+			drive.reportPlacing(null);
 		visit(node, true, NodeModule::onDepart);
 		return true;
 	}
 
 	private void rest() {
 		idle++;
+		RouteDriveBlockEntity drive = drive();
 		// Without the drive nobody would know where the blocks are.
-		if (idle < IDLE_TICKS || placeMode == PlaceMode.NEVER || drive() == null)
+		if (idle < IDLE_TICKS || placeMode == PlaceMode.NEVER || drive == null)
 			return;
 		if (placeMode == PlaceMode.AT_THE_DRIVE && motion.node() != 0)
 			return;
 		// Looking at every block costs something, so not on every tick.
-		if (idle % IDLE_TICKS == 0 && canPlace())
-			place(true);
+		if (idle % IDLE_TICKS != 0)
+			return;
+		Component problem = whyNotHere();
+		if (problem == null)
+			placeAt(here(), true);
+		else
+			drive.reportPlacing(problem);
+	}
+
+	public boolean canPlace() {
+		return whyNotHere() == null;
+	}
+
+	/** Why the build can't become blocks exactly as it is now. Null if it can. */
+	@Nullable
+	public Component whyNotHere() {
+		if (contraption == null || GridTurn.exact(turn) == null)
+			return Freeform.text("place_problem.tilted");
+		if (position().distanceTo(Vec3.atLowerCornerOf(here())) > 0.01)
+			return Freeform.text("place_problem.between");
+		return whyNotAt(here());
 	}
 
 	/**
-	 * True if every block fits where it would land. Create itself doesn't ask: it breaks what is in the way, and can lose
-	 * what is in a chest.
+	 * What keeps a block from landing if the carriage stood here. Create itself doesn't ask: it breaks what is in the
+	 * way, and can lose what is in a chest.
 	 */
-	public boolean canPlace() {
-		if (contraption == null || GridTurn.exact(turn) == null)
-			return false;
-		BlockPos at = BlockPos.containing(getAnchorVec().add(.5, .5, .5));
-		if (position().distanceTo(Vec3.atLowerCornerOf(at)) > 0.01)
-			return false;
-		StructureTransform transform = makeStructureTransform();
+	@Nullable
+	private Component whyNotAt(BlockPos at) {
+		StructureTransform transform = transformTo(at);
 		for (BlockPos local : contraption.getBlocks().keySet()) {
 			BlockPos target = transform.apply(local);
-			if (level().isOutsideBuildHeight(target) || !level().isLoaded(target))
-				return false;
+			if (level().isOutsideBuildHeight(target))
+				return Freeform.text("place_problem.too_high");
+			if (!level().isLoaded(target))
+				return Freeform.text("place_problem.not_loaded");
 			BlockState there = level().getBlockState(target);
 			// Create doesn't replace what can't be broken, such as light blocks.
 			if (!there.canBeReplaced() || there.getDestroySpeed(level(), target) == -1)
-				return false;
+				return Freeform.text("place_problem.in_the_way", there.getBlock()
+					.getName(), target.getX(), target.getY(), target.getZ());
 		}
+		return null;
+	}
+
+	/** The block that the carriage is in, more or less. */
+	private BlockPos here() {
+		return BlockPos.containing(getAnchorVec().add(.5, .5, .5));
+	}
+
+	/**
+	 * Becomes blocks right now, whatever it is doing: straightened up, and at the nearest place where nothing is in the
+	 * way. Returns where, or null if there is no room anywhere near.
+	 */
+	@Nullable
+	private BlockPos takeApart(int distance) {
+		if (contraption == null)
+			return null;
+		BlockPos here = here();
+		for (BlockPos offset : AROUND) {
+			if (offset.distSqr(BlockPos.ZERO) > distance * distance)
+				break;
+			BlockPos at = here.offset(offset);
+			if (whyNotAt(at) != null)
+				continue;
+			placeAt(at, false);
+			return at;
+		}
+		return null;
+	}
+
+	/** Takes it apart for a player, and tells them how that went. */
+	public void takeApart(Player player) {
+		BlockPos here = here();
+		BlockPos at = takeApart(FAR);
+		// Its own route may have room where the way there doesn't.
+		if (at == null && plan != null) {
+			at = IntStream.range(0, plan.size())
+				.mapToObj(node -> plan.entry(node)
+					.carriagePos())
+				.filter(pos -> whyNotAt(pos) == null)
+				.min(Comparator.comparingDouble(here::distSqr))
+				.orElse(null);
+			if (at != null)
+				placeAt(at, false);
+		}
+		if (at == null)
+			player.displayClientMessage(Freeform.text("drive.no_room", whyNotAt(here))
+				.withStyle(ChatFormatting.RED), true);
+		else
+			player.displayClientMessage(at.equals(here) ? Freeform.text("drive.placed")
+				: Freeform.text("drive.placed_at", at.getX(), at.getY(), at.getZ()), true);
+	}
+
+	/** A click on the drive. On its way the build goes on to the next point first. A second click doesn't wait for that. */
+	public void askToPlace(Player player) {
+		if (brain.placeRequested || !isUnderway()) {
+			takeApart(player);
+			return;
+		}
+		brain.placeRequested = true;
+		askedBy = player.getUUID();
+		triedToPlace = false;
+		syncSoon = true;
+		player.displayClientMessage(Freeform.text("drive.placing"), true);
+	}
+
+	private void tellAsker(Component message) {
+		Player player = askedBy == null ? null : level().getPlayerByUUID(askedBy);
+		if (player != null)
+			player.displayClientMessage(message, true);
+	}
+
+	/** Sneaking with a wrench takes any build apart, also one that has lost its drive. */
+	@Override
+	public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
+		if (!player.isShiftKeyDown() || !player.mayBuild() || !AllItems.WRENCH.isIn(player.getItemInHand(hand)))
+			return super.handlePlayerInteraction(player, localPos, side, hand);
+		if (!level().isClientSide)
+			takeApart(player);
 		return true;
 	}
 
@@ -263,9 +420,18 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 		return true;
 	}
 
-	private void place(boolean keepRunning) {
+	/** Turns into blocks with the carriage here. Everything has to fit. */
+	private void placeAt(BlockPos at, boolean keepRunning) {
 		RouteDriveBlockEntity drive = drive();
-		int node = motion.node();
+		int node = -1;
+		for (int i = 0; plan != null && i < plan.size(); i++)
+			if (plan.entry(i)
+				.carriagePos()
+				.equals(at) && (node == -1 || i == currentNode()))
+				node = i;
+		turn = GridTurn.nearest(turn)
+			.toQuat();
+		setPos(at.getX(), at.getY(), at.getZ());
 		disassemble();
 		if (drive != null)
 			drive.buildPlaced(this, brain, node, keepRunning);
@@ -416,14 +582,6 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 			return from == node && motion.velocity() < 0 ? Math.floorMod(node - 1, plan.size()) : from;
 		}
 		return brain.direction > 0 ? plan.route().segments().get(motion.segment()).node() : node;
-	}
-
-	/** Asks it to become blocks, or takes that back. Returns what it will do now. */
-	public boolean togglePlacing() {
-		brain.placeRequested = !brain.placeRequested;
-		triedToPlace = false;
-		syncSoon = true;
-		return brain.placeRequested;
 	}
 
 	/** The drive turns the other way now. */
@@ -677,8 +835,12 @@ public class FreeformContraptionEntity extends AbstractContraptionEntity impleme
 
 	@Override
 	protected StructureTransform makeStructureTransform() {
+		return transformTo(here());
+	}
+
+	private StructureTransform transformTo(BlockPos at) {
 		GridTurn grid = GridTurn.nearest(turn);
-		return new StructureTransform(BlockPos.containing(getAnchorVec().add(.5, .5, .5)),
+		return new StructureTransform(at,
 			grid.axis() == 0 ? grid.degrees() : 0, grid.axis() == 1 ? grid.degrees() : 0,
 			grid.axis() == 2 ? grid.degrees() : 0);
 	}
