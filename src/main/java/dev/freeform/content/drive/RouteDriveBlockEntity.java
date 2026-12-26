@@ -13,7 +13,6 @@ import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.contraptions.data.ContraptionSyncLimiting;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
 
 import dev.freeform.Freeform;
@@ -34,7 +33,6 @@ import dev.freeform.core.RouteReader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -84,22 +82,12 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
 		super.addBehaviours(behaviours);
 		modeBox = new ScrollOptionBehaviour<>(RunMode.class, Freeform.text("run_mode"), this,
-			new CenteredSideValueBoxTransform((state, side) -> side.getAxis() == boxAxis(state, true)));
+			new DriveValueSlot(true));
 		modeBox.withCallback(i -> modeChanged());
 		behaviours.add(modeBox);
 		placeBox = new SecondScrollOption<>(PlaceMode.class, Freeform.text("place_mode"), this,
-			new CenteredSideValueBoxTransform((state, side) -> side.getAxis() == boxAxis(state, false)));
+			new DriveValueSlot(false));
 		behaviours.add(placeBox);
-	}
-
-	/** Two of the four free sides show the run mode, the other two when to place. */
-	private static Axis boxAxis(BlockState state, boolean first) {
-		Axis facing = state.getValue(RouteDriveBlock.FACING).getAxis();
-		return switch (facing) {
-			case X -> first ? Axis.Z : Axis.Y;
-			case Y -> first ? Axis.X : Axis.Z;
-			case Z -> first ? Axis.X : Axis.Y;
-		};
 	}
 
 	// Running
@@ -428,6 +416,9 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 	@Override
 	public boolean call(int node) {
 		if (build == null && buildId != null)
+			return false;
+		RoutePhase phase = phase();
+		if (node == currentNode() && phase != RoutePhase.MOVING && !activeBrain().isOnTrip())
 			return false;
 		if (!activeBrain().call(node, nodeCount()))
 			return false;

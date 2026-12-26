@@ -1,13 +1,4 @@
 {
-  "block.freeform.turn_module": "Turn Module",
-  "block.freeform.wait_module": "Wait Module",
-  "block.freeform.speed_module": "Speed Module",
-  "block.freeform.curve_module": "Curve Module",
-  "block.freeform.stop_module": "Stop Module",
-  "block.freeform.signal_module": "Signal Module",
-  "block.freeform.call_button": "Call Button",
-  "block.freeform.stop_panel": "Stop Panel",
-  "block.freeform.route_sequencer": "Route Sequencer",
   "block.freeform.route_drive.tooltip.summary": "The start of a route. Uses _Rotational Force_ to carry a _Freeform Carriage_ along its _Waypoints_, in any direction.",
   "block.freeform.route_drive.tooltip.condition1": "When Rotated",
   "block.freeform.route_drive.tooltip.behaviour1": "Moves and turns the structure on its carriage. _Faster rotation_ makes both faster.",
