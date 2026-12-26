@@ -40,8 +40,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -105,6 +107,8 @@ final class ScreenTests {
 			.offset(PANEL)), Use.NONE, null, ScreenTests::depart),
 		new Act("panelOnTheWay", null, ScreenTests::panelOnBoard, Use.SNEAK_CLICK, "StopPanelScreen", null),
 		new Act("rideOn", null, ScreenTests::panelOnBoard, Use.NONE, null, null),
+		new Act("wrenchOnTheBuild", null, ScreenTests::panelOnBoard, Use.SNEAK_CLICK, null, ScreenTests::takeWrench),
+		new Act("takenApart", null, ScreenTests::panelOnBoard, Use.NONE, null, ScreenTests::checkTakenApart),
 		new Act("creativeTab", null, ScreenTests::panelOnBoard, Use.NONE, "CreativeModeInventoryScreen",
 			ScreenTests::openTab));
 
@@ -115,6 +119,7 @@ final class ScreenTests {
 	private static int act = -2;
 	private static int ticks;
 	private static volatile String problem;
+	private static boolean wrench;
 
 	private ScreenTests() {}
 
@@ -249,18 +254,48 @@ final class ScreenTests {
 	}
 
 	private static Vec3 panelOnBoard(Minecraft mc) {
+		// Once the build is taken apart, there is nothing to follow.
+		if (wrench && builds(mc).isEmpty())
+			return mc.player.getEyePosition()
+				.add(mc.player.getViewVector(1));
 		return build(mc).toGlobalVector(Vec3.atCenterOf(PANEL), 1);
 	}
 
+	private static List<FreeformContraptionEntity> builds(Minecraft mc) {
+		return mc.level.getEntitiesOfClass(FreeformContraptionEntity.class, new AABB(center(DRIVE), center(END)).inflate(10));
+	}
+
 	private static FreeformContraptionEntity build(Minecraft mc) {
-		List<FreeformContraptionEntity> found = mc.level.getEntitiesOfClass(FreeformContraptionEntity.class,
-			new AABB(center(DRIVE), center(END)).inflate(10));
+		List<FreeformContraptionEntity> found = builds(mc);
 		if (found.isEmpty())
 			throw new IllegalStateException("No moving build");
 		return found.get(0);
 	}
 
 	// doing
+
+	private static void takeWrench(Minecraft mc) {
+		build(mc);
+		wrench = true;
+		onServer(mc, (level, player) -> player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack()));
+	}
+
+	/** The whole floor has to be there again, and the player still stands on it. */
+	private static void checkTakenApart(Minecraft mc) {
+		if (!builds(mc).isEmpty())
+			throw new IllegalStateException("The wrench did not take the build apart");
+		onServer(mc, (level, player) -> {
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			int floor = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(DRIVE.offset(-10, -2, -10), END.offset(10, 10, 10)))
+				if (AllBlocks.ANDESITE_CASING.has(level.getBlockState(pos)))
+					floor++;
+			if (floor != 25)
+				problem = floor + " of 25 blocks of the floor are there";
+			else if (!AllBlocks.ANDESITE_CASING.has(level.getBlockState(player.getOnPos())))
+				problem = "the player is not on the floor any more, but at " + player.position();
+		});
+	}
 
 	private static void depart(Minecraft mc) {
 		onServer(mc, (level, player) -> {

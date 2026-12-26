@@ -25,6 +25,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.fml.ModList;
 
 /**
  * A build has to come apart from any state, with nothing lost and nothing overwritten. And Honey Glue has to hold like
@@ -307,6 +308,8 @@ final class TakeApartTests {
 	@GameTest(template = "floor_16x16x16", timeoutTicks = 900)
 	static void honeyGlueHoldsAndStays(FreeformTestHelper helper) {
 		if (!FreeformTestHelper.hasHoneyGlue()) {
+			helper.assertTrue(!ModList.get()
+				.isLoaded("simulated"), "Simulated is here, but its glue has another name");
 			helper.succeed();
 			return;
 		}
@@ -339,6 +342,8 @@ final class TakeApartTests {
 	@GameTest(template = "floor_16x16x16", timeoutTicks = 900)
 	static void honeyGlueOverTheDrive(FreeformTestHelper helper) {
 		if (!FreeformTestHelper.hasHoneyGlue()) {
+			helper.assertTrue(!ModList.get()
+				.isLoaded("simulated"), "Simulated is here, but its glue has another name");
 			helper.succeed();
 			return;
 		}
