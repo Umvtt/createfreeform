@@ -42,7 +42,8 @@ public final class FreeformGameTests {
 
 	@GameTestGenerator
 	public static Collection<TestFunction> generateTests() {
-		List<Class<?>> classes = RestartTests.phase() == 0 ? CLASSES : List.of(RestartTests.class);
+		List<Class<?>> classes = RestartTests.phase() != 0 ? List.of(RestartTests.class)
+			: LoadTests.wanted() ? List.of(LoadTests.class) : CLASSES;
 		List<TestFunction> tests = new ArrayList<>();
 		for (Class<?> owner : classes)
 			for (Method method : owner.getDeclaredMethods())

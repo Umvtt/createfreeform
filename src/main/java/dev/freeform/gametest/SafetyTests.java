@@ -6,8 +6,11 @@ import dev.freeform.api.RunMode;
 import dev.freeform.api.TurnMode;
 import dev.freeform.content.contraption.FreeformContraptionEntity;
 import dev.freeform.content.drive.PlaceMode;
+import dev.freeform.content.drive.RouteDriveBlock;
 import dev.freeform.content.drive.RouteDriveBlockEntity;
+import dev.freeform.registry.FreeformBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.nbt.CompoundTag;
@@ -57,13 +60,37 @@ final class SafetyTests {
 			.thenExecute(() -> helper.destroyBlock(route.nodes.get(1)))
 			.thenIdle(200)
 			.thenExecute(route::assertNothingLost)
-			// Breaking the drive as well must give everything back.
+			.thenExecute(() -> route.handle()
+				.call(0))
+			.thenWaitUntil(() -> route.assertPlaced(0))
+			.thenSucceed();
+	}
+
+	/** The build hangs in the air without its drive. A new drive in the same place has to get it moving again. */
+	@GameTest(template = "floor_16x16x16", timeoutTicks = 1200)
+	static void newDriveTakesTheBuildBack(FreeformTestHelper helper) {
+		TestRoute route = route(helper);
+		helper.startSequence()
+			.thenExecute(() -> route.handle()
+				.call(1))
+			.thenWaitUntil(() -> halfway(route))
 			.thenExecute(() -> helper.destroyBlock(route.drivePos()))
-			.thenIdle(20)
+			.thenIdle(60)
 			.thenExecute(() -> {
-				helper.assertTrue(route.build() == null, "a build without a route is left over");
+				route.movingBuild();
 				route.assertNothingLost();
+				helper.setBlock(route.drivePos(), FreeformBlocks.ROUTE_DRIVE.getDefaultState()
+					.setValue(RouteDriveBlock.FACING, Direction.UP));
+				route.setMode(RunMode.ON_CALL);
+				route.link(0, 1);
 			})
+			.thenWaitUntil(() -> helper.assertTrue(route.build() == null || route.handle()
+				.currentNode() == 1, "still hanging, " + route.handle()
+					.phase()))
+			.thenIdle(5)
+			.thenExecute(() -> route.handle()
+				.call(0))
+			.thenWaitUntil(() -> route.assertPlaced(0))
 			.thenSucceed();
 	}
 
