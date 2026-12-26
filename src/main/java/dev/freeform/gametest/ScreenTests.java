@@ -70,7 +70,7 @@ final class ScreenTests {
 	private static final BlockPos BUTTON = new BlockPos(-1, 2, 1);
 
 	private enum Use {
-		NONE, CLICK, HOLD
+		NONE, CLICK, SNEAK_CLICK, HOLD
 	}
 
 	/**
@@ -100,10 +100,10 @@ final class ScreenTests {
 		new Act("callButton", new Vec3(4.5, -60, -7), mc -> Vec3.atLowerCornerOf(WALL)
 			.add(.5, .5, -.1), Use.NONE, null, null),
 		new Act("panelStanding", new Vec3(.5, -54.9, -1.2), mc -> center(DRIVE.above()
-			.offset(PANEL)), Use.CLICK, "StopPanelScreen", null),
+			.offset(PANEL)), Use.SNEAK_CLICK, "StopPanelScreen", null),
 		new Act("ride", null, mc -> center(DRIVE.above()
 			.offset(PANEL)), Use.NONE, null, ScreenTests::depart),
-		new Act("panelOnTheWay", null, ScreenTests::panelOnBoard, Use.CLICK, "StopPanelScreen", null),
+		new Act("panelOnTheWay", null, ScreenTests::panelOnBoard, Use.SNEAK_CLICK, "StopPanelScreen", null),
 		new Act("rideOn", null, ScreenTests::panelOnBoard, Use.NONE, null, null),
 		new Act("creativeTab", null, ScreenTests::panelOnBoard, Use.NONE, "CreativeModeInventoryScreen",
 			ScreenTests::openTab));
@@ -181,12 +181,15 @@ final class ScreenTests {
 		if (mc.screen == null && ticks > 5)
 			lookAt(mc, now.aim()
 				.apply(mc));
+		if (ticks == PRESS - 10)
+			mc.options.keyShift.setDown(now.use() == Use.SNEAK_CLICK);
 		if (ticks == PRESS && now.use() != Use.NONE) {
 			mc.options.keyUse.setDown(now.use() == Use.HOLD);
 			KeyMapping.click(mc.options.keyUse.getKey());
 		}
 		if (ticks == LOOK) {
 			mc.options.keyUse.setDown(false);
+			mc.options.keyShift.setDown(false);
 			ClientTests.picture(mc, "%02d-%s".formatted(act, now.name()));
 			String screen = mc.screen == null ? null : mc.screen.getClass()
 				.getSimpleName();

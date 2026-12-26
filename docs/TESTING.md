@@ -20,4 +20,4 @@ Every push is compiled and tested on GitHub (`.github/workflows/build.yml`). The
 Create moves a player who STANDS on a build in that player's own game, not on the test server. "A real player" below covers one player; two or more players, walking, jumping, sounds and smoothness have to be tried by people.
 
 ## A real player
-`.github/workflows/client.yml` starts the real game on a hidden screen. A player stands on builds that go sideways, up, down, slanted, turn and tilt (`ClientTests`). The pictures are under "Artifacts" of the run, `all.jpg` shows them together.
+`.github/workflows/client.yml` starts the real game on a hidden screen. A player stands on builds that go sideways, up, down, slanted, turn and tilt (`ClientTests`). A second part (`ScreenTests`) walks along a whole route, looks at the blocks through goggles and opens every screen with a click. The run fails if the log misses one of our pictures or models. The pictures are under "Artifacts" of the run, `all.jpg` shows them together.
