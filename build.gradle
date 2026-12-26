@@ -121,6 +121,8 @@ def mergeLang = tasks.register("mergeLang") {
 sourceSets.main.resources.srcDir mergeLang
 
 jar {
+    // The tests run from the build folder, players don't need them.
+    exclude "dev/freeform/gametest/**", "data/freeform/structure/**"
     from("LICENSE") {
         rename { "LICENSE_freeform" }
     }

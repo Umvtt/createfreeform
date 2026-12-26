@@ -9,17 +9,21 @@ import java.util.List;
  * @param wayTurns     turns made during the leg that ends here
  * @param spotTurns    turns made standing still after arriving
  * @param speedFactor  for the leg that starts here
+ * @param smoothTicks  ticks to full speed on the leg that starts here, or {@link #DEFAULT_SMOOTH}
  * @param cornerRadius 0 for a sharp corner
  * @param stopName     null if this is no named stop
  * @param mayHold      a module here may keep the build waiting
  */
 public record NodeSpec(V3 pos, List<Turn> wayTurns, List<Turn> spotTurns, int waitTicks, float speedFactor,
-	float cornerRadius, String stopName, boolean mayHold) {
+	int smoothTicks, float cornerRadius, String stopName, boolean mayHold) {
+
+	/** For {@link #smoothTicks}: nobody asked for anything. */
+	public static final int DEFAULT_SMOOTH = -1;
 
 	public record Turn(int axis, float degrees) {}
 
 	public static NodeSpec plain(double x, double y, double z) {
-		return new NodeSpec(new V3(x, y, z), List.of(), List.of(), 0, 1, 0, null, false);
+		return new NodeSpec(new V3(x, y, z), List.of(), List.of(), 0, 1, DEFAULT_SMOOTH, 0, null, false);
 	}
 
 	public boolean isStop() {

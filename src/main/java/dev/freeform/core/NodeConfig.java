@@ -25,6 +25,7 @@ public class NodeConfig implements NodeSettings {
 	private final List<Turn> spotTurns = new ArrayList<>();
 	private int waitTicks;
 	private float speedFactor = 1;
+	private int smoothTicks = NodeSpec.DEFAULT_SMOOTH;
 	private float cornerRadius;
 	private String stopName;
 	private boolean mayHold;
@@ -44,6 +45,11 @@ public class NodeConfig implements NodeSettings {
 	@Override
 	public void speedFactor(float factor) {
 		speedFactor = Mth.clamp(speedFactor * factor, 0.05f, 8);
+	}
+
+	@Override
+	public void smoothTicks(int ticks) {
+		smoothTicks = Math.max(smoothTicks, Math.max(0, ticks));
 	}
 
 	@Override
@@ -75,7 +81,7 @@ public class NodeConfig implements NodeSettings {
 		});
 		BlockPos at = node.carriagePos();
 		return new NodeSpec(new V3(at.getX(), at.getY(), at.getZ()), List.copyOf(config.wayTurns),
-			List.copyOf(config.spotTurns), config.waitTicks, config.speedFactor, config.cornerRadius, config.stopName,
+			List.copyOf(config.spotTurns), config.waitTicks, config.speedFactor, config.smoothTicks, config.cornerRadius, config.stopName,
 			config.mayHold);
 	}
 }

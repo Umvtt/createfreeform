@@ -373,7 +373,7 @@ public class RouteDriveBlockEntity extends KineticBlockEntity
 		if (level == null)
 			return plan;
 		long now = level.getGameTime();
-		if (fresh || stale || plan == null || now - planTime > 20 || now < planTime) {
+		if (fresh || stale || now - planTime > 20 || now < planTime) {
 			planTime = now;
 			stale = false;
 			RouteReader.Result result = RouteReader.read(level, worldPosition, known);

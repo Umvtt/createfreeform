@@ -34,7 +34,8 @@
 
   "freeform.module.speed.label": "Speed from here on",
   "freeform.module.speed.row": "Speed",
-  "freeform.module.speed.description": "Goes to the next point at %1$s speed",
+  "freeform.module.speed.smoothness": "Smoothness",
+  "freeform.module.speed.description": "Goes to the next point at %1$s speed, speeds up and slows down over %2$s",
 
   "freeform.module.curve.label": "Corner radius in blocks",
   "freeform.module.curve.row": "Blocks",

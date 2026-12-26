@@ -4,6 +4,8 @@
   "block.freeform.route_drive.tooltip.behaviour1": "Moves and turns the structure on its carriage. _Faster rotation_ makes both faster.",
   "block.freeform.route_drive.tooltip.condition2": "When R-Clicked with Waypoints",
   "block.freeform.route_drive.tooltip.behaviour2": "Starts _laying a route_. Every Waypoint you place next is linked to the last one.",
+  "block.freeform.route_drive.tooltip.condition3": "When Broken while the Structure is Away",
+  "block.freeform.route_drive.tooltip.behaviour3": "The structure _stays where it is_. A new Route Drive in the _same spot_ takes it over.",
   "block.freeform.waypoint.tooltip.summary": "A point on a route, up to _64 blocks_ from the one before. _Modules_ on its free sides change what happens here.",
   "block.freeform.waypoint.tooltip.condition1": "When Placed after another",
   "block.freeform.waypoint.tooltip.behaviour1": "Joins the _route_. Click the _Route Drive_ again to close it into a loop.",

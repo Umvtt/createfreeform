@@ -26,7 +26,7 @@ public class Motion {
 	 * @param turnSpeed   degrees per tick
 	 * @param maxTurn     most degrees per tick, so the far end of a large build doesn't race
 	 * @param direction   1 towards higher nodes, -1 back, 0 to come to a halt right here
-	 * @param smoothTicks ticks from standing still to full speed
+	 * @param smoothTicks ticks from standing still to full speed, where a leg asks for nothing else
 	 * @param haltAt      nodes to halt at
 	 */
 	public record Order(double moveSpeed, double maxMove, double turnSpeed, double maxTurn, int direction, int smoothTicks,
@@ -118,16 +118,31 @@ public class Motion {
 		return node != -1 && order.haltAt().test(node);
 	}
 
-	private double distanceToHalt(Order order, int direction, double enough) {
-		double distance = direction > 0 ? route.segments().get(segment).length() - offset : offset;
+	/** How much speed one tick may add or take. */
+	private double gain(Order order, int segment, double full) {
+		Segment s = route.segments().get(segment);
+		int ticks = s.spot() ? NodeSpec.DEFAULT_SMOOTH : route.node(s.from()).smoothTicks();
+		return full / Math.max(1, ticks == NodeSpec.DEFAULT_SMOOTH ? order.smoothTicks() : ticks);
+	}
+
+	/** The most speed that still leaves room to slow down for the next halt and for slower legs before it. */
+	private double speedLimit(Order order, int direction, double full) {
+		double best = full * full;
+		// The square of the speed that braking takes off up to the end of leg "at".
+		double braked = 0;
 		int at = segment;
-		for (int guard = 0; guard < route.segments().size(); guard++) {
-			if (distance >= enough || isHalt(order, at, direction))
-				return distance;
+		double length = direction > 0 ? route.segments().get(segment).length() - offset : offset;
+		for (int guard = 0; guard < route.segments().size() && braked < best; guard++) {
+			double legSpeed = fullSpeed(order, at);
+			if (guard > 0)
+				best = Math.min(best, braked + legSpeed * legSpeed);
+			braked += 2 * gain(order, at, legSpeed) * length;
+			if (isHalt(order, at, direction))
+				return Math.sqrt(Math.min(best, braked));
 			at = neighbour(at, direction);
-			distance += route.segments().get(at).length();
+			length = route.segments().get(at).length();
 		}
-		return distance;
+		return Math.sqrt(best);
 	}
 
 	/** One tick. {@code scale} is below 1 when a client slows down to match a struggling server. */
@@ -148,12 +163,11 @@ public class Motion {
 		if (full <= 0) {
 			speed = speed < 0.02 ? 0 : speed * 0.6;
 		} else {
-			double gain = full / Math.max(1, order.smoothTicks());
+			double gain = gain(order, segment, full);
 			if (going != direction) {
 				speed = Math.max(0, speed - gain);
 			} else {
-				double left = distanceToHalt(order, direction, full * full / gain + full);
-				double allowed = Math.max(full * CREEP, Math.min(full, Math.sqrt(2 * gain * left)));
+				double allowed = Math.max(full * CREEP, speedLimit(order, direction, full));
 				speed = speed < allowed ? Math.min(allowed, speed + gain) : Math.max(allowed, speed - 2 * gain);
 			}
 		}

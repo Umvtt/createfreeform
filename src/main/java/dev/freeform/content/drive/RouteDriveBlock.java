@@ -12,6 +12,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -62,5 +63,11 @@ public class RouteDriveBlock extends DirectionalKineticBlock implements IBE<Rout
 	@Override
 	public BlockEntityType<? extends RouteDriveBlockEntity> getBlockEntityType() {
 		return FreeformBlockEntities.ROUTE_DRIVE.get();
+	}
+
+	/** A signal doesn't pass through it into the modules on its sides. */
+	@Override
+	public boolean shouldCheckWeakPower(BlockState state, SignalGetter level, BlockPos pos, Direction side) {
+		return false;
 	}
 }
